@@ -1,6 +1,6 @@
 # EdgeVision architecture
 
-**Design status** — Phase 1 implements the common contracts and offline utilities. The live processes below are planned. Sections 1–8 of the Technical Project Briefing in the private docs directory govern this design.
+**Design status** — Phase 2 implements B0, B1 and B2. Sections 1–8 of the Technical Project Briefing in the private docs directory govern this design. The working decisions below take precedence over tentative later-phase design details.
 
 ## One frame across two processes
 
@@ -20,7 +20,16 @@ look up exact original
 
 Start with one camera, one server worker and a single loaded model, batch size one. Use bounded input queues and one serialized inference worker so deadline handling can proceed during inference. Keep frame state in memory with per-frame synchronization. Streamlit reads completed local logs outside the timed loop. No database, remote API or second computer is needed.
 
-## Planned modules under src/edgevision
+## Phase 2 runtime decisions
+
+1. The camera reads only explicit local files or a synthetic fixture. It uses a run-scoped sequence across variants and stores an immutable BGR copy before encoding. Default limits are eight frames, 128 MiB of retained pixels and a 15 s TTL extended at startup for longer configured deadlines. The cache checks expiry on access and insertion. Retrieval checks admission time and both IDs. One client processes frames sequentially.
+2. B0 sends a native-size quality-95 JPEG without a frame byte cap. B1 and B2 send a quality-45 preview with longest side capped at 480. The same sensor image can be verified by the SHA-256 of decoded source pixels in the summary. The detector input setting is 640 for every variant, including B0. B0 describes transmitted image size.
+3. One Uvicorn process binds 127.0.0.1 with concurrency limit eight. A lock serializes submissions. A worker thread runs inference while deadline timers remain on the event loop. The body read timeout is ten seconds. Keep at most 64 transactions in insertion order and evict completed records first. Return 503 when full with all pending. Duplicate checks last for this retention window. There is no authentication. Run only on a trusted local laptop.
+4. The GPU adapter warms up once, synchronizes inference, checks the returned tensor device and records peak allocated tensor memory since warm-up. It returns up to 100 boxes. The scripted adapter is for synthetic checks only. Both use the same coordinate transforms. YOLO already restores each box to the input image.
+5. In B2 select scores in [0.10, 0.50), pad each side by 15% of the matching dimension and remove overlapping proposals at IoU ≥ 0.50 in detector order. Defaults allow four requests, 100,000 JPEG bytes each and 600,000 total body bytes. Reserve 256 bytes for the response envelope and 2,048 control bytes per grant before allocating JPEG caps. Admission uses remaining time and bytes only. Later work adds transfer prediction and priority scheduling.
+6. Keep scores ≥ 0.50, restore native crop offsets and run descending-score greedy same-class NMS at IoU ≥ 0.50. Ties preserve initial order. Each box retains its source. A region becomes recovered only if its crop contributes a final box. Fully suppressed or low-score crops are inconclusive. A small partial object inside a large box may survive because its IoU is low.
+
+## Modules under src/edgevision
 
 | Module | Input and responsibility | Output |
 | --- | --- | --- |
@@ -30,7 +39,9 @@ Start with one camera, one server worker and a single loaded model, batch size o
 | common/multipart.py | Prepare requests bodies and parse them offline, check JPEG headers and decode with Pillow | Exact serialized body, typed metadata and validated JPEG bytes |
 | camera/camera.py | Replay ordered authorized frames, assign IDs, use requests with bounded timeouts | Frame and crop POSTs, client events |
 | camera/frame_cache.py | Retain exact BGR arrays by identity with count, memory and FIFO/TTL limits | Original or explicit miss/expiry |
-| camera/encoding.py | Resize preview, encode JPEG, check actual encoded length | JPEG bytes and dimensions or oversize status |
+| common/live.py | Validate variant, model output provenance and configuration | LiveFrame, Box and Settings |
+| camera/encoding.py | Replay, resize preview, encode JPEG, check actual encoded length | JPEG bytes and dimensions or oversize status |
+| camera/visual.py | Read local images and measured events after finalization | Side-by-side PNG and crop overlays |
 | camera/motion.py | Compare consecutive grayscale thumbnails per sequence | Quantized grid or absent evidence |
 | server/server.py | FastAPI routes, validation, queue management and deadline timers | JSON responses and immutable final snapshots |
 | server/detector.py | Run one frozen local YOLO on decoded images with fixed preprocessing | Class, score and box in input-image coordinates |
@@ -42,7 +53,7 @@ Start with one camera, one server worker and a single loaded model, batch size o
 | evaluation/evaluate.py | Join logs and held-out labels by sequence and frame | Per-frame CSV, aggregate metrics and plots |
 | dashboard/dashboard.py | Read run artifacts and authorized local replay | Streamlit preview, motion, requests, crops, results and costs |
 
-The evaluator alone reads ground truth. The server must never read a cached original or the source video directly, even on localhost.
+Phase 2 keeps confidence proposals in fusion.py and simple admission in ledger.py. Separate candidate, motion, scheduling, evaluation and dashboard modules are planned. The evaluator alone will read ground truth. The server never reads a cached original or the source video directly, even on localhost.
 
 ## HTTP contract v1
 
@@ -68,7 +79,7 @@ Return camera_id, frame_id and an ordered requests array, empty when recovery is
 {"frame_id":101,"roi_id":"r2","bbox_norm":[0.42,0.25,0.58,0.65],"reason":"motion_without_detection","max_bytes":40000,"ttl_ms":250}
 ```
 
-An identical replay must never schedule inference twice. Return the outstanding IDs with refreshed remaining TTL or a closed status. Reject conflicting reuse with HTTP 409. Initial benchmark clients disable automatic retries.
+Phase 2 requires the variant field. Identical and conflicting retained frame replays both return 409 without scheduling duplicate inference. Inspect the original via GET. Clients disable retries. GET /health returns the detector, settings and cumulative POST body counters including rejected traffic consumed by the application.
 
 ### POST /crops
 
@@ -79,6 +90,14 @@ Check identity, expected bounds, byte cap and expiry. Acknowledge accepted or du
 ### GET /results/{camera_id}/{frame_id}
 
 Return 202 while pending, 200 with the final snapshot or 404 for unknown/evicted state. Include boxes, classes, scores, ROI reasons and states, timing spans, application bytes through closure and deadline outcome. Bound result retention separately from the camera cache. Keep later traffic in the event log without mutating the decision.
+
+### Reading the measurements
+
+Every live process uses perf_counter_ns on this Windows host. Never compare these absolute timestamps across laptops. A future remote protocol must propagate remaining durations, account for transit and record client round trips and server-local intervals separately.
+
+- Client events store JPEG and metadata sizes inside the complete multipart body. Count up and down once per POST. GET result inspection is separate in with_inspection. Health checks, HTTP transport headers, TCP/IP overhead and disk output are excluded. A failed exchange without a response retains attempted bytes and sets bytes_complete false. Per-frame server totals describe admitted messages through closure. Global POST counters also include consumed invalid and duplicate messages.
+- HTTP duration includes client preparation inside requests, local transport and server processing. The server records arrival from the client dispatch stamp and reports handler time in X-Server-Ns. The residual includes client and framework overhead. It cannot isolate network propagation. The GET snapshot includes initial and crop detection spans, fusion, original key, deadline, finalization time, mapped boxes and revision 0. Admission to last POST response is transaction_ns. Admission to server closure is finalized_ns minus admitted_ns.
+- Timers close unserved requests as expired. Actual finalization can run late and is recorded without backdating. Timeouts cannot interrupt an in-flight GPU kernel. Late predictions are discarded. No WAN transfer estimate or traffic emulation is active.
 
 ## Coordinates and proposals
 

@@ -1,6 +1,6 @@
 # EdgeVision implementation plan
 
-The dates follow the briefing's tentative academic schedule. Confirm review dates with the department. Phase 0 and Phase 1 engineering are complete. The academic novelty review remains open.
+The dates follow the briefing's tentative academic schedule. Confirm review dates with the department. Phase 2 engineering is implemented and awaiting review. The academic novelty review remains open.
 
 ## Phase 0 · 16 December 2026 · Workspace and design
 
@@ -38,6 +38,10 @@ Supervisor feedback is pending. Make no novelty claim until the full comparison 
 **Acceptance** — An offline test run round-trips multipart metadata and JPEG bytes, rejects malformed shapes and IDs, and reproduces known normalized, clipped and letterboxed coordinates. Byte counts agree with serialized synthetic messages. The core tests require neither GPU nor weights.
 
 ## Phase 2 · January 2027 · Exact-frame proof of concept
+
+**Implemented early on 16 December 2026.** Verified scripted HTTP first and then GPU B0, B1 and B2 over independent loopback processes. The camera retained exact originals and the server requested, mapped and fused a real crop. Verified 83 deterministic tests and one opt-in detector test. See the [journal](DEVELOPMENT_JOURNAL.md). The demonstration supports review of the TRL 3 target. No formal TRL decision or detection improvement is claimed.
+
+Before experiments, address partial-object duplicates using validation imagery, assess deadline behavior under contention and disclose any changed baseline. Keep the current demonstration intact. Obtain academic review and approval before merging.
 
 - Build camera replay, bounded FIFO/TTL cache, preview encoder and the three FastAPI routes. Begin with a scripted ROI. Exercise the loop over real localhost HTTP in two processes.
 - Review weight and software licenses. Choose one small or nano pretrained YOLO variant, record the local file hash and disable automatic downloads. Validate a matched PyTorch/torchvision build on CPU or CUDA. Record device, warm-up and peak GPU memory. Use one inference worker.
