@@ -117,12 +117,16 @@ def create_app(detector, cfg):
                 raise HTTPException(409, "already submitted, inspect results")
             if frame.admitted_ns > start:
                 raise HTTPException(422, "future admission")
-            tx = Transaction(frame, cfg, digest, start)
+            effective = cfg
+            if frame.policy:
+                effective = cfg.model_copy(update={"deadline_ms": frame.policy.deadline_ms,
+                                                   "budget": frame.policy.budget})
+            tx = Transaction(frame, effective, digest, start)
             if frame.admitted_ns <= request.state.sent <= start:
                 tx.times["frame_to_handler_ns"] = start - request.state.sent
             if tx.clock.expired:
                 raise HTTPException(410, "expired frame")
-            if frame.variant != "B0" and len(body) + ENVELOPE > cfg.budget:
+            if frame.variant != "B0" and len(body) + ENVELOPE > effective.budget:
                 raise HTTPException(413, "initial exchange exceeds budget")
             if len(records) >= 64:
                 victim = next((k for k, v in records.items() if v.closed), None)
@@ -137,7 +141,7 @@ def create_app(detector, cfg):
                 raise HTTPException(500, "preview processing failed") from exc
             tx.times["initial_detection_ns"] = elapsed
             tx.detector_info = detector.info.copy()
-            if not tx.clock.expired:
+            if not tx.clock.expired and not tx.processing_expired():
                 tx.propose(restore(boxes, frame.preview_size, frame.original_size))
             tx.times["frame_processing_ns"] = perf_counter_ns() - start
             records[index] = tx
@@ -191,6 +195,9 @@ def create_app(detector, cfg):
                         tx.close_if_ready()
                         return receipt("expired")
                     tx.times[roi + "_detection_ns"] = elapsed
+                    if tx.processing_expired():
+                        region.update(state="error", detail="processing time exhausted")
+                        return receipt("accepted", True)
                     tx.detector_info = detector.info.copy()
                     mapped = restore(boxes, crop.encoded_size, tx.frame.original_size, crop.rect)
                     tx.crops[roi] = mapped
@@ -211,7 +218,7 @@ def create_app(detector, cfg):
             raise HTTPException(404, "unknown frame")
         snapshot = tx.result()
         response.status_code = 200 if tx.closed else 202
-        return dict(snapshot, detector=tx.detector_info, settings=cfg)
+        return dict(snapshot, detector=tx.detector_info, settings=tx.settings)
 
     return app
 

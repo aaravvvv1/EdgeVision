@@ -4,9 +4,21 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from .contracts import Detection, FrameMetadata, Identifier, Message, Unit
+from .network import Profile
+
+
+class Policy(Message):
+    link: Profile = Profile()
+    deadline_ms: int = Field(default=5000, ge=1, le=60000)
+    communication_ms: int = Field(default=5000, gt=0, le=60000)
+    processing_ms: int = Field(default=5000, gt=0, le=60000)
+    budget: int = Field(default=600000, gt=0, le=64 << 20)
+    mapping: bool = True
+    deferred: bool = False
 
 
 class LiveFrame(FrameMetadata):
+    policy: Policy | None = None
     variant: Literal["B0", "B1", "B2"]
 
     @model_validator(mode="after")

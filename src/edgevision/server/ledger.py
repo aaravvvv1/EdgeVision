@@ -27,6 +27,10 @@ class Transaction:
         self.final = []
         self.timer = None
 
+    def processing_expired(self):
+        elapsed = sum(v for k, v in self.times.items() if k.endswith("_detection_ns"))
+        return self.frame.policy is not None and elapsed > self.frame.policy.processing_ms * 1e6
+
     def propose(self, boxes):
         cfg = self.settings
         self.initial = boxes
@@ -80,6 +84,7 @@ class Transaction:
         return dict(**self.key, source_timestamp_ms=self.frame.source_timestamp_ms,
                     original_size=self.frame.original_size, preview_size=self.frame.preview_size,
                     variant=self.frame.variant, revision=0, complete=self.closed is not None,
+                    processing_expired=self.processing_expired(),
                     deadline_ns=self.clock.expires_ns, finalized_ns=self.closed,
                     on_time=self.closed <= self.clock.expires_ns if self.closed else None,
                     initial=self.initial, detections=self.final, requests=self.reply.requests,

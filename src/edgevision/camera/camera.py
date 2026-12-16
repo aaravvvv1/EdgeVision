@@ -13,7 +13,8 @@ import requests
 
 from ..common.accounting import ByteBudget, Deadline
 from ..common.contracts import CropReceipt, FrameResponse, FrameSequence
-from ..common.live import LiveFrame, Settings
+from ..common.live import LiveFrame, Settings, Policy
+from ..common.network import Link
 from ..common.multipart import encode_body
 from .encoding import make_crop, preview, replay
 from .frame_cache import FrameCache
@@ -29,20 +30,24 @@ class Client:
         health.raise_for_status()
         self.info = health.json()
         self.cfg = Settings(**self.info["settings"])
+        self.policy = Policy(deadline_ms=self.cfg.deadline_ms, budget=self.cfg.budget,
+                             communication_ms=self.cfg.deadline_ms, processing_ms=self.cfg.deadline_ms)
+        self.link = Link()
         self.sequence = FrameSequence("cam-" + uuid4().hex)
         self.cache = cache if cache is not None else FrameCache(ttl_ms=max(15000, self.cfg.deadline_ms))
 
     def run(self, image, variant, timestamp=0, side=480, quality=45, high=95):
         key = self.sequence.issue(perf_counter_ns())
-        clock = Deadline(key.admitted_ns, self.cfg.deadline_ms)
+        policy = self.policy.model_copy(update={"link": self.link.current()})
+        clock = Deadline(key.admitted_ns, policy.deadline_ms)
         self.cache.put(key, image)
         size, initial = preview(image, 8192 if variant == "B0" else side,
                                 high if variant == "B0" else quality)
         frame = LiveFrame(**key.model_dump(), source_timestamp_ms=timestamp,
                           original_size=image.shape[1::-1], preview_size=size,
-                          variant=variant, ttl_ms=clock.ttl_ms)
+                          variant=variant, ttl_ms=clock.ttl_ms, policy=policy)
         events, pixels = [], {"preview": initial}
-        budget = ByteBudget(self.cfg.budget)
+        budget = ByteBudget(policy.budget)
         report = dict(config=self.info, frame=frame.model_dump(), events=events,
                       encoding=dict(side=side, preview_quality=quality, high_quality=high))
 
@@ -61,6 +66,10 @@ class Client:
             if path == "/crops":
                 event.update(roi_id=message.roi_id, status_sent=message.status)
             events.append(event)
+            if message:
+                spent = sum(e.get("up_wait_ms", 0) + e.get("down_wait_ms", 0) for e in events)
+                self.link.delay("up", len(body), event,
+                                min(clock.remaining_ns / 1e6, policy.communication_ms-spent))
             start = perf_counter_ns()
             headers["X-Sent-Ns"] = str(start)
             response = self.http.request("POST" if message else "GET", self.base + path,
@@ -73,6 +82,8 @@ class Client:
             if message:
                 budget.record("up", body)
                 budget.record("down", response.content)
+                self.link.delay("down", len(response.content), event,
+                                policy.communication_ms-spent-event["up_wait_ms"]+1)
             response.raise_for_status()
             return response
 
@@ -93,7 +104,8 @@ class Client:
         except (requests.RequestException, TimeoutError, ValueError) as exc:
             report["error"] = str(exc)
         report.update(transaction_ns=perf_counter_ns()-key.admitted_ns, uplink=budget.uplink,
-                      downlink=budget.downlink, total=budget.total)
+                      downlink=budget.downlink, total=budget.total,
+                      budget_overrun=max(0, -budget.remaining) if variant != "B0" else 0)
         if events and events[0].get("status") == 200:
             while True:
                 try:
