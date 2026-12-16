@@ -43,6 +43,10 @@ class Settings(Message):
     containment: Unit = 0.85
     fragment_ratio: Unit = 0.35
     edge_margin: Unit = 0.03
+    active_tile: int = Field(default=40, ge=1, le=255)
+    explained: Unit = 0.5
+    min_area: Unit = 0.001
+    max_area: Unit = 0.65
     max_regions: int = Field(default=4, ge=1, le=12)
     crop_cap: int = Field(default=100_000, ge=1, le=32 << 20)
     budget: int = Field(default=600_000, gt=0)
