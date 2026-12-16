@@ -22,3 +22,6 @@ def test_history(client, frame, frames, evict):
     assert c.history.poll()["pending"]==0
     url = f"{c.base}/results/{live['camera_id']}/{live['frame_id']}"
     assert c.http.get(url,timeout=3).json() == live
+    saved = c.http.get(url.replace("/results/", "/history/"),timeout=3).json()
+    assert len(saved["revisions"]) == 1 and not saved["pending"]
+    assert saved["revisions"][0]["source_timestamp_ms"] == live["source_timestamp_ms"]

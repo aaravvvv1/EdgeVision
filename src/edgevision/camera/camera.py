@@ -175,6 +175,8 @@ def main():
     parser.add_argument("--jitter", type=float, default=0)
     parser.add_argument("--deadline", type=int)
     parser.add_argument("--budget", type=int)
+    parser.add_argument("--communication-ms", type=int)
+    parser.add_argument("--processing-ms", type=int)
     parser.add_argument("--motion-threshold", type=int, default=24)
     parser.add_argument("--no-map", action="store_true")
     parser.add_argument("--deferred", action="store_true")
@@ -186,8 +188,9 @@ def main():
                                rtt_ms=args.rtt, jitter_ms=args.jitter))
     duration = args.deadline or client.cfg.deadline_ms
     client.history = HistoryClient(client, args.deferred_budget)
-    client.policy = Policy(deferred=args.deferred, mapping=not args.no_map, deadline_ms=duration, communication_ms=duration,
-                           processing_ms=duration, budget=args.budget or client.cfg.budget)
+    client.policy = Policy(deferred=args.deferred, mapping=not args.no_map, deadline_ms=duration,
+                           communication_ms=args.communication_ms or duration,
+                           processing_ms=args.processing_ms or duration, budget=args.budget or client.cfg.budget)
     for variant in client.motion:
         client.motion[variant] = Motion(args.motion_threshold)
     if args.input:

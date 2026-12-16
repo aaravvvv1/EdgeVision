@@ -1,6 +1,7 @@
 """One voluntary recovery per idle poll. Never attach historical boxes to live results."""
 
 from time import perf_counter_ns
+import requests
 import json
 
 from ..common.accounting import ByteBudget
@@ -25,20 +26,29 @@ class HistoryClient:
             if len(body)+reserve > self.budget.remaining:
                 report["status"] = "deferred budget exhausted"
                 return None
-            event = dict(path=path, up=len(body))
+            event = dict(path=path, attempted_bytes=len(body))
             report["events"].append(event)
-            c.link.delay("up", len(body), event, 2000)
-            start = perf_counter_ns()
-            response = c.http.post(c.base+path, data=body, headers={"Content-Type":kind},
-                                   timeout=10, allow_redirects=False)
+            try:
+                c.link.delay("up", len(body), event, 2000)
+                start = perf_counter_ns()
+                response = c.http.post(c.base+path, data=body, headers={"Content-Type":kind},
+                                       timeout=10, allow_redirects=False)
+            except (requests.RequestException, TimeoutError) as exc:
+                report.update(status="communication error", error=str(exc), bytes_complete=False)
+                return None
             event.update(http_ns=perf_counter_ns()-start, status=response.status_code,
-                         down=len(response.content))
+                         up=len(body), down=len(response.content))
             self.budget.record("up", body)
             self.budget.record("down", response.content)
             report["bytes"] += len(body)+len(response.content)
             report["overrun"] = max(0,-self.budget.remaining)
-            c.link.delay("down", len(response.content), event, 2000)
-            return response.json()
+            try:
+                c.link.delay("down", len(response.content), event, 2000)
+                response.raise_for_status()
+                return response.json()
+            except (requests.RequestException, TimeoutError, ValueError) as exc:
+                report.update(status="communication error", error=str(exc))
+                return None
 
         query = dict(camera_id=c.sequence.camera_id, link=c.link.current().model_dump())
         answer = exchange("/deferred/poll", "application/json", json.dumps(query).encode(), 8192)

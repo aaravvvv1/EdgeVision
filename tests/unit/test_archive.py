@@ -26,3 +26,13 @@ def test_bounded_queue():
     now += 21_000_000_000
     assert queue.poll(q)["pending"] == 0
     assert tx.history[-1]["detail"] == "historical deadline"
+
+
+def test_idle_poll_never_borrows_live_budget():
+    from edgevision.camera.deferred import HistoryClient
+    from edgevision.common.network import Link
+    from types import SimpleNamespace
+    client = SimpleNamespace(link=Link(),sequence=SimpleNamespace(camera_id="test"))
+    limited = HistoryClient(client,budget=100)
+    assert limited.poll()["status"] == "deferred budget exhausted"
+    assert limited.budget.total == 0

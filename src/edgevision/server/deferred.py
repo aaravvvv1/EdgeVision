@@ -90,7 +90,7 @@ class Archive:
             size = j.row["estimated_jpeg"]
             p = query.link
             projected = p.transfer_ms(size+1024, "up") + p.transfer_ms(2048, "down") + 1.5*p.rtt_ms
-            if projected+j.tx.settings.crop_ms >= min(ttl, 2000):
+            if ttl <= 0 or projected+j.tx.settings.crop_ms >= min(ttl, 2000):
                 reply["status"] = "waiting for capacity"
                 continue
             j.attempts += 1
