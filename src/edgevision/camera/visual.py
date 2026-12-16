@@ -87,7 +87,9 @@ def render(folder, report):
     text(32, 636, "Teal   accepted initial", 16, TEAL, True)
     text(253, 636, "Amber   uncertain", 16, AMBER, True)
     text(470, 636, "Blue   requested region or crop detection", 16, BLUE, True)
-    text(938, 636, f"Initial inference   {result['timings_ns']['initial_detection_ns']/1e6:.2f} ms", 16)
+    initial = result["timings_ns"].get("initial_detection_ns")
+    text(938, 636, f"Initial inference   {initial/1e6:.2f} ms" if initial is not None
+         else "Initial inference timed out", 16)
     for index, region in enumerate(crops):
         y = 677 + index*200
         roi = region["roi_id"]

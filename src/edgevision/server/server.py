@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from collections import OrderedDict
 from hashlib import sha256
 from time import perf_counter_ns
@@ -91,6 +92,24 @@ def infer(detector, image, source):
 def create_app(detector, cfg):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     records = OrderedDict()
+    worker = ThreadPoolExecutor(max_workers=1)
+    running = set()
+
+    async def predict(image, source, deadline):
+        # A running CUDA kernel cannot be cancelled. Drop its output and refuse
+        # to queue additional work behind an exhausted worker.
+        if running:
+            raise HTTPException(503, "inference worker busy")
+        future = asyncio.get_running_loop().run_in_executor(worker, infer, detector, image, source)
+        running.add(future)
+        def finished(task):
+            running.discard(task)
+            if not task.cancelled():
+                task.exception()  # consume late failures even after deadline closure
+        future.add_done_callback(finished)
+        return await asyncio.wait_for(asyncio.shield(future),
+                                      timeout=max(0, (deadline-perf_counter_ns())/1e9))
+
     archive = Archive()
     lock = asyncio.Lock()
     totals = dict(up=0, down=0, errors=0)
@@ -144,12 +163,18 @@ def create_app(detector, cfg):
             tx.bytes.record("up", body)
             source = "full" if frame.variant == "B0" else "preview"
             try:
-                boxes, elapsed = await asyncio.to_thread(infer, detector, image, source)
+                boxes, elapsed = await predict(image, source, tx.clock.expires_ns)
+            except TimeoutError:
+                boxes, elapsed = [], None
+                tx.times["initial_timeout_ns"] = perf_counter_ns()-start
+            except HTTPException:
+                raise
             except Exception as exc:
                 raise HTTPException(500, "preview processing failed") from exc
-            tx.times["initial_detection_ns"] = elapsed
+            if elapsed is not None:
+                tx.times["initial_detection_ns"] = elapsed
             tx.detector_info = detector.info.copy()
-            if not tx.clock.expired and not tx.processing_expired():
+            if not tx.clock.expired and not tx.processing_expired() and "initial_timeout_ns" not in tx.times:
                 tx.propose(restore(boxes, frame.preview_size, frame.original_size))
             tx.times["frame_processing_ns"] = perf_counter_ns() - start
             records[index] = tx
@@ -199,7 +224,7 @@ def create_app(detector, cfg):
                               detail=crop.status)
             else:
                 try:
-                    boxes, elapsed = await asyncio.to_thread(infer, detector, image, roi)
+                    boxes, elapsed = await predict(image, roi, tx.clock.expires_ns)
                     if tx.closed or tx.clock.expired:
                         tx.close_if_ready()
                         return receipt("expired")
@@ -212,6 +237,9 @@ def create_app(detector, cfg):
                     tx.crops[roi] = mapped
                     tx.accepted.extend(b for b in mapped if b.confidence >= cfg.accept)
                     region.update(state="processed")
+                except TimeoutError:
+                    tx.close_if_ready()
+                    return receipt("expired")
                 except Exception:
                     if tx.closed:
                         return receipt("expired")
@@ -230,7 +258,7 @@ def create_app(detector, cfg):
         return dict(snapshot, detector=tx.detector_info, settings=tx.settings)
 
     def live_pending():
-        return lock.locked() or any(tx.closed is None for tx in records.values())
+        return bool(running) or lock.locked() or any(tx.closed is None for tx in records.values())
 
     @app.post("/deferred/poll")
     async def poll(request: Request):
@@ -266,7 +294,7 @@ def create_app(detector, cfg):
         job.processing = True
         async with lock:
             try:
-                boxes, _ = await asyncio.to_thread(infer, detector, image, crop.roi_id)
+                boxes, _ = await predict(image, crop.roi_id, job.expires)
                 mapped = restore(boxes, crop.encoded_size, job.tx.frame.original_size, crop.rect)
             except Exception:
                 return archive.finish(job, "error", "processing failed")

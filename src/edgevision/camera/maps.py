@@ -23,13 +23,19 @@ def overlay(original, report, motion=False):
         return base
     draw.rectangle((0,0,w,h), fill=(54,66,86,145))
     layers = records(report)["layers"]
+    occupied = []
     for item in layers:
         color = COLORS[item["state"]]
         rect = [round(v*base.size[i%2]/original.size[i%2]) for i,v in enumerate(item["rect"])]
         draw.rectangle(rect, outline=color, width=3, fill=color+"42")
-        label = item["label"] + " " + item["state"].replace("_"," ")
+        if item["state"] == "accepted_preview":
+            continue
+        label = item["label"] if len(layers) > 6 else item["label"] + " " + item["state"].replace("_"," ")
         x = max(0,min(rect[0],w-int(draw.textlength(label,font=font(14)))-10))
         y = max(0,min(h-22,rect[1]))
+        if any(abs(x-a)<38 and abs(y-b)<22 for a,b in occupied):
+            continue
+        occupied.append((x,y))
         draw.rectangle((x,y,x+draw.textlength(label,font=font(14))+8,y+21), fill="#101929")
         draw.text((x+4,y), label, fill="white", font=font(14))
     sheet = Image.new("RGB", (max(620,w),h+140), "#101929")
