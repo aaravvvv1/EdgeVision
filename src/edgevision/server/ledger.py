@@ -5,6 +5,7 @@ from time import perf_counter_ns
 from ..common.accounting import ByteBudget, Deadline
 from ..common.contracts import CropRequest, FrameResponse, RegionOutcome
 from ..common.live import Policy
+from ..common.inspection import summarize
 from .fusion import combine
 from .scheduler import schedule, ENVELOPE, CONTROL
 from .candidate import generate
@@ -44,6 +45,8 @@ class Transaction:
                         self.clock.ttl_ms, comm, processing)
         for row in rows:
             roi = row["roi_id"]
+            row.update(**self.key, source_timestamp_ms=f.source_timestamp_ms,
+                       proposed_ns=perf_counter_ns(), crop_exchange_bytes=0)
             self.regions[roi] = row
             if row["state"] == "requested":
                 requests.append(CropRequest(frame_id=f.frame_id, roi_id=roi,
@@ -68,6 +71,7 @@ class Transaction:
                 region["state"] = "recovered" if roi in sources else "inconclusive"
                 if roi not in sources:
                     region["detail"] = self.rejections.get(roi, "no qualifying unique box")
+            region["finished_ns"] = perf_counter_ns()
             RegionOutcome.model_validate({k: region[k] for k in RegionOutcome.model_fields})
         self.closed = perf_counter_ns()
         if self.timer:
@@ -83,5 +87,6 @@ class Transaction:
                     on_time=self.closed <= self.clock.expires_ns if self.closed else None,
                     initial=self.initial, detections=self.final, requests=self.reply.requests,
                     fusion_rejections=getattr(self, "rejections", {}),
+                    inspection=summarize(self.regions.values()),
                     regions=list(self.regions.values()), crops=self.crops, timings_ns=self.times,
                     uplink_bytes=self.bytes.uplink, downlink_bytes=self.bytes.downlink)

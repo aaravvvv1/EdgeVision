@@ -71,6 +71,8 @@ def send(model, status=200, tx=None):
     body = model.model_dump_json().encode()
     if tx is not None:
         tx.bytes.record("down", body)
+        if isinstance(model, CropReceipt):
+            tx.regions[model.roi_id]["crop_exchange_bytes"] += len(body)
         tx.close_if_ready()
     return Response(body, status, media_type="application/json")
 
@@ -184,6 +186,7 @@ def create_app(detector, cfg):
             if crop.admitted_ns <= request.state.sent <= request.state.start:
                 tx.times[roi + "_to_handler_ns"] = request.state.start - request.state.sent
             region = tx.regions[roi]
+            region.update(crop_exchange_bytes=len(body), received_ns=perf_counter_ns())
             status = "accepted"
             if crop.status != "ok":
                 region.update(state="expired" if crop.status == "expired" else "error",

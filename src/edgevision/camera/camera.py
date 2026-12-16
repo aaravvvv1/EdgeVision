@@ -19,6 +19,9 @@ from ..common.multipart import encode_body
 from .encoding import make_crop, preview, replay
 from .frame_cache import FrameCache
 from .visual import render
+from .maps import overlay
+from PIL import Image
+from ..common.inspection import records
 from .motion import Motion
 from ..common.live import VARIANTS
 
@@ -127,6 +130,8 @@ class Client:
                 if result.status_code == 200 or perf_counter_ns() > clock.expires_ns + 1_000_000_000:
                     break
                 sleep(.1)
+        if policy.mapping:
+            report["inspection"] = records(report)
         report["with_inspection"] = sum(e.get("up", 0) + e.get("down", 0) for e in events)
         report["bytes_complete"] = all("status" in e for e in events)
         return report, pixels
@@ -150,13 +155,14 @@ def main():
     parser.add_argument("--deadline", type=int)
     parser.add_argument("--budget", type=int)
     parser.add_argument("--motion-threshold", type=int, default=24)
+    parser.add_argument("--no-map", action="store_true")
     args = parser.parse_args()
     client = Client(args.port)
     from ..common.network import Profile
     client.link = Link(Profile(up_mbps=args.up, down_mbps=args.down,
                                rtt_ms=args.rtt, jitter_ms=args.jitter))
     duration = args.deadline or client.cfg.deadline_ms
-    client.policy = Policy(deadline_ms=duration, communication_ms=duration,
+    client.policy = Policy(mapping=not args.no_map, deadline_ms=duration, communication_ms=duration,
                            processing_ms=duration, budget=args.budget or client.cfg.budget)
     for variant in client.motion:
         client.motion[variant] = Motion(args.motion_threshold)
@@ -180,6 +186,10 @@ def main():
             cv2.imwrite(str(folder / "original.png"), image)
             for name, data in pixels.items():
                 (folder / f"{name}.jpg").write_bytes(data)
+            if "inspection" in report:
+                original = Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+                overlay(original, report).save(folder / "inspection.png")
+                overlay(original, report, motion=True).save(folder / "motion.png")
             if report.get("result", {}).get("complete") and report["bytes_complete"]:
                 render(folder, report)
             if "error" in report or not report.get("result", {}).get("complete"):
