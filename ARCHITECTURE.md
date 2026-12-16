@@ -1,0 +1,123 @@
+# EdgeVision architecture
+
+**Design status** — Phase 1 implements the common contracts and offline utilities. The live processes below are planned. Sections 1–8 of the Technical Project Briefing in the private docs directory govern this design.
+
+## One frame across two processes
+
+```text
+Camera on Windows                         FastAPI on 127.0.0.1
+admit frame, cache original BGR
+make preview and motion grid
+             POST /frames  -------------> validate, detect, map boxes
+                                          combine candidates, reserve bytes/time
+             ROI list      <------------- return JSON in the same response
+look up exact original
+             POST /crops   -------------> validate, re-detect, map and fuse
+             receipt       <------------- record region outcome
+                                          finalize on completion or deadline
+             GET /results/{camera_id}/{frame_id}  (optional inspection)
+```
+
+Start with one camera, one server worker and a single loaded model, batch size one. Use bounded input queues and one serialized inference worker so deadline handling can proceed during inference. Keep frame state in memory with per-frame synchronization. Streamlit reads completed local logs outside the timed loop. No database, remote API or second computer is needed.
+
+## Planned modules under src/edgevision
+
+| Module | Input and responsibility | Output |
+| --- | --- | --- |
+| common/contracts.py | Validate versioned frame, ROI, receipt and result schemas | Typed messages shared by camera and server |
+| common/geometry.py | Apply resize, padding, clipping, scaling and offset transforms | Original-frame boxes and valid pixel slices |
+| common/accounting.py | Observe serialized messages and monotonic event times | Directional byte counts and timing spans |
+| common/multipart.py | Prepare requests bodies and parse them offline, check JPEG headers and decode with Pillow | Exact serialized body, typed metadata and validated JPEG bytes |
+| camera/camera.py | Replay ordered authorized frames, assign IDs, use requests with bounded timeouts | Frame and crop POSTs, client events |
+| camera/frame_cache.py | Retain exact BGR arrays by identity with count, memory and FIFO/TTL limits | Original or explicit miss/expiry |
+| camera/encoding.py | Resize preview, encode JPEG, check actual encoded length | JPEG bytes and dimensions or oversize status |
+| camera/motion.py | Compare consecutive grayscale thumbnails per sequence | Quantized grid or absent evidence |
+| server/server.py | FastAPI routes, validation, queue management and deadline timers | JSON responses and immutable final snapshots |
+| server/detector.py | Run one frozen local YOLO on decoded images with fixed preprocessing | Class, score and box in input-image coordinates |
+| server/candidate.py | Combine uncertain boxes and uncovered motion, deduplicate | Ordered ROI proposals with trigger provenance |
+| server/scheduler.py | Apply budget and time reservations | Requests and skip reasons |
+| server/fusion.py | Restore crop coordinates and suppress same-class duplicates | Final original-frame detections |
+| server/ledger.py | Track proposals, receipts, late events and closure | One terminal state per distinct region |
+| evaluation/network_profiles.py | Pace upload bytes and inject delay on loopback | Scheduled and observed transfer events |
+| evaluation/evaluate.py | Join logs and held-out labels by sequence and frame | Per-frame CSV, aggregate metrics and plots |
+| dashboard/dashboard.py | Read run artifacts and authorized local replay | Streamlit preview, motion, requests, crops, results and costs |
+
+The evaluator alone reads ground truth. The server must never read a cached original or the source video directly, even on localhost.
+
+## HTTP contract v1
+
+### Phase 1 decisions
+
+- Each camera process owns one FrameSequence per run-scoped camera ID. It increments from zero across clips. Use a fresh namespace on restart. Each exchange echoes camera_id, frame_id and admitted_ns. A mismatch invalidates the exchange even when frame numbers coincide. Store source_timestamp_ms separately.
+- JSON arrays carry sizes, ordered rectangles and the optional 16 × 16 unsigned motion grid. Python models use tuples. The envelope carries version `v1`. Reject extra fields, numeric strings, nonfinite values and invalid dimensions. A side is limited to 8192 pixels, identifiers to 64 ASCII characters, metadata to 16 KiB and JPEG payloads to 32 MiB. These are defensive protocol limits, independent of benchmark settings.
+- Only the actual JPEG counts toward max_bytes. Use validate_crop_upload against the stored request before accepting pixels. Encode the multipart body once and charge its complete length. Budget reservations are prospective. Release the relevant reservation when recording each actual attempt, even if an unexpected overrun makes remaining bytes negative.
+- Use integer monotonic nanoseconds within one machine and whole remaining milliseconds on the wire. Truncate fractional TTLs. No new work starts at expiry. A final snapshot committed exactly at the deadline still counts as on time. The configured run supplies the original duration and byte limit.
+- Reasons are `low_confidence`, `motion_without_detection` or `both`. A receipt describes upload handling. The final ledger describes recovery. Live duplicate tracking, concurrency and inference belong to later phases.
+
+Use HTTP on loopback. POST bodies are multipart with a UTF-8 JSON field `metadata` and binary JPEG field `image` when pixels are available. Responses are JSON. Validate bounded dimensions, file size, decoded shape, finite coordinates, allowed statuses and ID lengths. Reject bad input before inference.
+
+Use a run-scoped `camera_id` and increasing integer `frame_id` that never resets within that namespace. Store the source sequence, source timestamp and frame index in the replay manifest. Check admission timestamp against the original record to detect collisions. An ROI ID is unique within one frame.
+
+### POST /frames
+
+Send protocol version, camera_id, frame_id, source timestamp, admitted_ns, original and preview sizes as [width,height], remaining ttl_ms, and optional motion_grid. The configured run supplies variant, deadline D and per-frame budget B. For B0 the image is the full JPEG and its dimensions replace the preview dimensions.
+
+Return camera_id, frame_id and an ordered requests array, empty when recovery is unnecessary or infeasible. Each request carries the original-normalized rectangle, reason, maximum JPEG payload and remaining TTL. An illustrative entry adapted from briefing §3 follows.
+
+```json
+{"frame_id":101,"roi_id":"r2","bbox_norm":[0.42,0.25,0.58,0.65],"reason":"motion_without_detection","max_bytes":40000,"ttl_ms":250}
+```
+
+An identical replay must never schedule inference twice. Return the outstanding IDs with refreshed remaining TTL or a closed status. Reject conflicting reuse with HTTP 409. Initial benchmark clients disable automatic retries.
+
+### POST /crops
+
+Send camera_id, frame_id, roi_id, original integer rectangle, encoded dimensions and status. For `ok` include the JPEG. For `missing`, `expired` or `oversized` send metadata alone when time and reserved bytes permit. Use the exact source rectangle at native resolution and fixed high JPEG quality. Do not silently reduce quality or substitute a different frame.
+
+Check identity, expected bounds, byte cap and expiry. Acknowledge accepted or duplicate with 200, unknown identity with 404, expired with 410, oversized with 413, invalid content with 422 and conflicting duplicates with 409. An accepted upload only confirms receipt. Apply inference at most once. Late traffic still counts toward cost.
+
+### GET /results/{camera_id}/{frame_id}
+
+Return 202 while pending, 200 with the final snapshot or 404 for unknown/evicted state. Include boxes, classes, scores, ROI reasons and states, timing spans, application bytes through closure and deadline outcome. Bound result retention separately from the camera cache. Keep later traffic in the event log without mutating the decision.
+
+## Coordinates and proposals
+
+1. Use half-open original pixel rectangles [x1,y1,x2,y2). Reverse detector padding and scale exactly once, respecting any automatic conversion by the detector adapter. Scale preview coordinates to the original using actual width and height ratios. Divide by original dimensions for normalized requests. Clamp to [0,1], floor left/top, ceil right/bottom, clip and reject empty boxes. On return, undo crop resizing and add its original top-left offset.
+2. Keep detector outputs down to a validation-selected candidate threshold c. Accept scores at or above a separate threshold a, with c < a. Expand boxes in [c,a) by a calibrated margin for trigger A.
+3. For trigger B, threshold absolute grayscale differences and quantize changed-pixel fractions into a row-major 16 × 16 grid of integers 0–255. Omit evidence on the first frame, sequence changes or discontinuities. Start with fixed or stabilized views. Log shake and lighting failures.
+4. The overview says no overlap, while briefing §2 allows low overlap with accepted detections. Use the fraction of each active tile covered by the union of accepted boxes, with a validation-selected maximum. Zero allows only uncovered tiles. Merge neighboring eligible tiles, then merge redundant proposals by a fixed overlap rule. Preserve both reasons on merged regions. Assign IDs after deduplication.
+5. Combine accepted preview boxes with qualifying crop detections and apply class-wise non-maximum suppression in original coordinates. Keep pre-acceptance scores separately for AP evaluation. A motion-only region can be proposed without any detector box. Stationary misses and confidently wrong detections may escape both triggers.
+
+## Admission and accounting
+
+Use one monotonic clock shared across processes on this Windows host. Test clock comparability. Start at replay admission before encoding. Compute absolute expiry as admission + D. A returned TTL can shorten the local allowance but never restart the clock. Finalize when all work terminates or at expiry. Check the clock again before committing inference. Log delayed finalization using actual time, without backdating.
+
+- Define application bytes as serialized HTTP message bodies in both directions, including JSON, JPEG, multipart boundaries and part headers. Log HTTP transport headers and wire measurements separately if collected. Count every actual attempt, error body and receipt once. Benchmark runs read local results and do no polling. Count any inspection GET traffic separately and disclose it.
+- For capped runs, charge the preview and metadata first. Reserve the bounded frame response, crop metadata, JPEG caps and acknowledgements, including possible failure messages. Serialize to check reservations before sending. Skip a frame that cannot fit even the initial exchange and log it in the replay denominator. Do not silently exclude overruns or failed transfers.
+- Estimate crop bytes from area and validation bytes per pixel plus overhead. Rank by priority divided by estimated bytes, with stable proposal order for ties. Known classes may use class weight and uncertainty. Unknown classes use motion and location only. Reserve the granted maximum, not just the average estimate.
+- At positive uplink R bits/s estimate upload time as 8 × bytes / R seconds. Include remaining feedback delay, encoding, queueing, upload, inference, fusion and earlier reservations. Admit only if cumulative cost fits both remaining time and bytes. Zero bandwidth blocks upload. Record which constraint failed.
+- Validate payload length at the camera and server. A cap equality passes. Oversized payloads stay local. Hard limits apply to planned transmissions. Flag and reconcile any unexpected excess traffic in the run log.
+
+## Region outcomes
+
+A distinct proposal becomes skipped or requested. A requested region may be received and processed. Close each proposal exactly once.
+
+| Terminal outcome | Interpretation |
+| --- | --- |
+| recovered | A qualifying crop detection survives fusion for this region before expiry |
+| inconclusive | No qualifying crop detection survives |
+| budget_skipped / deadline_skipped | Admission denied |
+| expired | No timely completion, including a stale cache entry |
+| error | Missing original, oversize, invalid data or processing failure, with detail |
+
+All outcomes except recovered remain unresolved. A recovered region is a protocol outcome. Only independent label matching can establish a recovered missed object. Log duplicates and late arrivals as events without reopening records.
+
+## Evaluation contract
+
+Use identical sampled frames, frozen weights, preprocessing settings, class map and network traces across paired runs. Record every admission, sent/received body size, direction, time, stage, outcome and reason. Save configuration, versions, device, weight hash, sequence manifest, seeds and revision with each run. Keep raw events separate from summaries.
+
+- Report total bytes and savings as 100 × (B0 bytes − method bytes) / B0 bytes on paired frames. Match high-quality JPEG settings between B0 and crops. Include grid overhead, request counts, retries and client processing.
+- Report admission-to-server-finalization p50/p95, timely frames divided by all scheduled frames, drops and reasons. Show missing completions separately. Use no detections for unavailable results in deadline-constrained scoring.
+- Match predictions to labels one-to-one within class at IoU ≥ 0.5. Report precision, recall by size/class and standard AP/mAP@0.5, extending to 0.5:0.95 if feasible. Document evaluator, ignore rules and score cutoff.
+- Recovered-miss rate divides previously missed labeled objects now matched by all preview-missed labeled objects. Unresolved rate divides unresolved distinct proposals by all distinct proposals. Show counts and mark zero denominators undefined. Also report motion proposals without matched labels and preview hits lost after fusion.
+- Describe measurements as local application-layer emulation. Draw no conclusions about real WAN latency, packet loss or deployment safety from loopback.

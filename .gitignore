@@ -1,0 +1,52 @@
+# Environments, local configuration and editor state
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+~$*
+
+# Python and tests
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+
+# Private academic originals stay on this laptop
+/docs/
+/data/*
+!/data/raw/
+!/data/annotations/
+!/data/splits/
+
+# Keep manifests and small synthetic fixtures versionable
+/data/raw/*
+!/data/raw/.gitkeep
+/data/annotations/*
+!/data/annotations/.gitkeep
+/models/*
+!/models/.gitkeep
+/runs/*
+!/runs/.gitkeep
+*.pt
+*.pth
+*.onnx
+*.engine
+*.safetensors
+*.ckpt
+*.zip
+*.log
+*.mp4
+*.avi
+*.mkv

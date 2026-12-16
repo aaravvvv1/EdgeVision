@@ -1,0 +1,97 @@
+# EdgeVision implementation plan
+
+The dates follow the briefing's tentative academic schedule. Confirm review dates with the department. Phase 0 and Phase 1 engineering are complete. The academic novelty review remains open.
+
+## Phase 0 · 16 December 2026 · Workspace and design
+
+- Inventory the workspace, read the six originals including tables and slides, and check the shared architecture diagram.
+- Audit the host and dependencies, initialize local Git, create the directory layout and document protocol decisions.
+- Verify SHA-256 hashes of all six originals against the starting inventory, check Git exclusions and validate documentation links. See [README](README.md) for the host snapshot.
+
+## Phase 1 · December 2026 · Environment and contracts
+
+### Verified on 16 December 2026
+
+- Created an isolated CPython 3.12.0 environment. Added the CUDA pair in Phase 1 at the user's request. Recorded 39 installed distributions across two exact pin files. pip check passed. PyPI resolved the non-CUDA pins independently in a clean-environment dry run.
+- Verified torch 2.12.1+cu126 and torchvision 0.27.1+cu126 on the RTX 3060 Laptop GPU. The CUDA matrix product returned [[5, 11], [11, 25]] and the CUDA NMS check retained index 0.
+- Ran 63 offline synthetic pytest cases successfully. These cover the shared contracts, two-frame exchange, clipping, letterbox reversal, crop validation, strict identity, accounting and deadline boundaries. No research evaluation was performed.
+- With both pin files as constraints, pip found a compatible set of wheels for Ultralytics 8.4.240, Streamlit 1.68.0, pandas 3.1.2, matplotlib 3.11.2 and pycocotools 2.0.11. This was a resolver check only. Defer installation and runtime testing to the relevant phases.
+
+### Research review still open
+
+| Evidence inspected | Implication for EdgeVision |
+| --- | --- |
+| [DDS full paper, pp. 5–6 and Fig. 7](https://kuntaidu.github.io/assets/doc/DDS.pdf) uses objectness, overlap and size filters to generate feedback regions. | B2 is a simplified confidence baseline. Compare our independent motion evidence, per-frame admission and terminal ledger separately. |
+| [MacEdge publisher abstract](https://doi.org/10.1016/j.future.2026.108610) describes tracking-guided offloading, recalibration and deadline-aware batching. | Full text was unavailable in this review. Verify exact admission and unresolved-region behavior from an authorized copy. |
+| [AROIE](https://doi.org/10.1016/j.knosys.2026.115323) adjusts regional quantization from content features. [EVA-GARE](https://doi.org/10.1093/comjnl/bxag101) uses device-side ROI extraction and network feedback. | Distinguish encoding and subsequent adaptation from requests for retained same-frame pixels. |
+
+Supervisor feedback is pending. Make no novelty claim until the full comparison has been reviewed.
+
+### Original scope
+
+1. Use the detected 64-bit Python 3.12 interpreter to create a clean local environment. Verify package compatibility before selecting versions. Revisit the briefing's Python 3.11 suggestion only if needed. Do not depend on the Windows launcher.
+2. Install only the isolated dependencies needed for contracts first. Use FastAPI, Uvicorn, python-multipart, requests, NumPy, one OpenCV package and pytest. Add the inference, evaluation and UI packages in their respective phases. Record tested versions, run pip check and reproduce setup from pins.
+3. Define schemas, geometry, fake clock and byte counter. Make a synthetic two-frame fixture with visibly different pixels. Use a deterministic detector double.
+4. Fix ID scope, time units, status vocabulary and application byte definition in [ARCHITECTURE.md](ARCHITECTURE.md). Keep unknown thresholds, caps and costs configurable.
+5. In parallel with engineering, compare the full texts of DDS and MacEdge against proposal generation, scheduling and unresolved outputs. Check AROIE and EVA-GARE for encoding and feedback distinctions. Record evidence and supervisor feedback before any novelty claim.
+
+**Acceptance** — An offline test run round-trips multipart metadata and JPEG bytes, rejects malformed shapes and IDs, and reproduces known normalized, clipped and letterboxed coordinates. Byte counts agree with serialized synthetic messages. The core tests require neither GPU nor weights.
+
+## Phase 2 · January 2027 · Exact-frame proof of concept
+
+- Build camera replay, bounded FIFO/TTL cache, preview encoder and the three FastAPI routes. Begin with a scripted ROI. Exercise the loop over real localhost HTTP in two processes.
+- Review weight and software licenses. Choose one small or nano pretrained YOLO variant, record the local file hash and disable automatic downloads. Validate a matched PyTorch/torchvision build on CPU or CUDA. Record device, warm-up and peak GPU memory. Use one inference worker.
+- Implement B0, B1 and B2. Preserve low-score proposals and map crop detections into original coordinates. Add simple class-wise fusion and terminal states before introducing motion.
+
+**Tests** — Check same IDs across cameras, conflicting reuse, duplicate crop upload, eviction, missing original, stale timestamp, exact cap, one byte over cap, invalid rectangle, corrupt JPEG and late inference. Compare returned crop content with the expected source encoding. Confirm a newer frame is never substituted.
+
+**Acceptance** — Demonstrate a repeatable preview → request → crop → final result using the frozen model and separate processes. Show the original frame ID, request, timing and ledger. A synthetic detector test alone cannot establish the TRL 3 target.
+
+## Phase 3 · February 2027 · Motion and bounded scheduling
+
+- Add thumbnail differences, grid encoding, unmatched-motion proposals, overlap merging, greedy scheduling, deadline closure and complete ledger logging.
+- Add a shared paced uplink and injected round-trip delay. Start at 2 fps. Bound queues and record missed admissions when deadlines overlap. Build a Streamlit viewer from recorded events.
+
+**Tests** — Use identical frames, a moving patch with no detector output, overlap with an accepted detection, an uncertain overlapping box, sequence resets, shake, global lighting changes and stationary misses. Test zero bandwidth, exhausted preview budget, cumulative reservations, tied priorities, delayed responses, duplicate callbacks and deadline races. Exercise same-class suppression and cross-class overlap.
+
+**Acceptance** — Each distinct proposal closes once. Inconclusive and unserved regions remain visible. Late data cannot alter a snapshot. Reconcile observed body lengths against caps and ledger events. Check measured pacing and delay against predeclared tolerances on synthetic transfers. Display actual requests, returned regions and costs locally.
+
+## Phase 4 · March 2027 · Paired experiments
+
+Check VisDrone video access and usage terms before acquiring a small authorized subset. Target 3–5 short fixed or stabilized sequences and 300–1,000 labeled sampled frames if feasible. Check camera movement and class coverage first. Split by sequence before calibration. Keep chronological neighbors for motion. Still images may support confidence-only checks.
+
+Map person/pedestrian, bicycle, car, bus and truck explicitly against the chosen labels. Document ignored categories, difficult regions, size bins and unsupported labels. Keep annotations outside inference. Freeze preview size and quality, crop quality, detector parameters, motion thresholds, merge rules, byte budgets, scheduler weights and cost estimates on validation data.
+
+| ID | Policy | Comparison |
+| --- | --- | --- |
+| B0 | High-quality full JPEG, one pass | Uncapped reference cost and detection baseline |
+| B1 | Preview only | Compression effect |
+| B2 | Uncertain boxes only | Simplified DDS-inspired recovery |
+| P | Uncertain boxes plus unmatched motion | Primary paired comparison with B2 |
+| A1 | Motion only | Isolate motion contribution |
+| A2 | Dual trigger with FIFO | Compare priority at equal caps and deadlines |
+| A3 | Dual trigger without budget selection | Keep safety ceiling and deadline, count late bytes separately |
+
+Start with one validation profile, then expand across 0.5, 1, 2 and 5 Mbps uplink, RTT 20, 80 and 150 ms, and deadlines 300, 600 and 1,000 ms as feasible. Use identical replay schedules and traces. Charge motion bytes only when sent. Compare P with B2 at equal total budget, including metadata. Report offered and actual traffic. Keep B0 and A3 exceptions explicit.
+
+**Tests** — Hand-check synthetic annotations with duplicate predictions, wrong classes, empty sets, a preview miss recovered, a lost hit and a deadline failure. Verify split disjointness, matching, AP inputs, zero denominators, timestamps, failed requests and bidirectional byte totals.
+
+**Acceptance** — Each run has a reproducible manifest, event log and per-frame results. Recompute the architecture metrics from saved logs. Report excluded profiles, stationary misses, false triggers, bandwidth break-even and deadline failures even when recovery performs poorly.
+
+## Phase 5 · April–May 2027 · Validation and viva
+
+Repeat paired runs and report variability by sequence and run. Avoid treating neighboring frames as independent trials. Audit test isolation and trace every table to measured artifacts. Reproduce a run from a fresh local environment. Prepare the IEEE-format draft, limitations, demo and viva notes. Confirm template and dates before submission.
+
+**Acceptance** — Demonstrate the complete protocol on an authorized clip, explain at least one unresolved case and regenerate a measured plot from logs. Claim controlled validation only with supporting evidence. Keep publication and TRL 4 as targets until confirmed.
+
+## Decisions to review before experiments
+
+| Source of ambiguity | Working decision |
+| --- | --- |
+| Review slides mention a two-laptop demonstration. The briefing makes the second laptop optional. | Use two local processes and real loopback HTTP with application-layer emulation. |
+| Some summaries say no overlap. The detailed algorithm uses low overlap with accepted boxes. | Calibrate accepted-box coverage and include zero coverage in validation. |
+| Example ROI caps and TTLs appear alongside total frame limits. | Treat examples as illustrative. Deduct all control and preview bodies before allocating JPEG caps. Never reset the frame deadline. |
+| The briefing leaves weights, byte budgets and thresholds open. | Select on validation data, record choices and freeze before held-out runs. |
+| Handbook examples and published results contain numeric savings. | Keep them out of project results. Only local measured runs can support EdgeVision claims. |
+
+The private briefing assigns protocol, camera and evaluation responsibilities. All three team members review evidence and rehearse the full transaction.
