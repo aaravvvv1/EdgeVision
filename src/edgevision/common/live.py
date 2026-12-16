@@ -28,6 +28,9 @@ class Settings(Message):
     accept: Unit = 0.50
     iou: float = Field(default=0.50, gt=0, le=1)
     padding: Unit = 0.15
+    containment: Unit = 0.85
+    fragment_ratio: Unit = 0.35
+    edge_margin: Unit = 0.03
     max_regions: int = Field(default=4, ge=1, le=12)
     crop_cap: int = Field(default=100_000, ge=1, le=32 << 20)
     budget: int = Field(default=600_000, gt=0)

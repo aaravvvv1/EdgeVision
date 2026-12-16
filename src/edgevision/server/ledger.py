@@ -5,7 +5,7 @@ from time import perf_counter_ns
 from ..common.accounting import ByteBudget, Deadline
 from ..common.contracts import CropRequest, FrameResponse, RegionOutcome
 from ..common.geometry import crop_pixels
-from .fusion import fuse, proposals
+from .fusion import combine, proposals
 
 # Conservative space for the response envelope, each request, multipart overhead and receipt.
 ENVELOPE = 256
@@ -62,12 +62,14 @@ class Transaction:
         for region in pending:
             region.update(state="expired", detail="no timely completion")
         start = perf_counter_ns()
-        self.final = fuse(self.accepted, self.settings.iou)
+        self.final, self.rejections = combine(self.accepted, self.regions, self.settings)
         self.times["fusion_ns"] = perf_counter_ns() - start
         sources = {b.source for b in self.final}
         for roi, region in self.regions.items():
             if region["state"] == "processed":
                 region["state"] = "recovered" if roi in sources else "inconclusive"
+                if roi not in sources:
+                    region["detail"] = self.rejections.get(roi, "no qualifying unique box")
             RegionOutcome.model_validate({k: v for k, v in region.items() if k != "rect"})
         self.closed = perf_counter_ns()
         if self.timer:
@@ -81,5 +83,6 @@ class Transaction:
                     deadline_ns=self.clock.expires_ns, finalized_ns=self.closed,
                     on_time=self.closed <= self.clock.expires_ns if self.closed else None,
                     initial=self.initial, detections=self.final, requests=self.reply.requests,
+                    fusion_rejections=getattr(self, "rejections", {}),
                     regions=list(self.regions.values()), crops=self.crops, timings_ns=self.times,
                     uplink_bytes=self.bytes.uplink, downlink_bytes=self.bytes.downlink)
