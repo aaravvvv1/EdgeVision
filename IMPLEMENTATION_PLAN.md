@@ -1,6 +1,6 @@
 # EdgeVision implementation plan
 
-The dates follow the briefing's tentative academic schedule. Confirm review dates with the department. Phase 2 was accepted. Phase 3 is implemented and awaiting review. The academic novelty review remains open.
+The dates follow the briefing's tentative academic schedule. Phase 3 was accepted and pushed separately. Phase 4 has a completed local evaluation and awaits review. Phase 5 has not started.
 
 ## Phase 0 · 16 December 2026 · Workspace and design
 
@@ -68,6 +68,10 @@ Implemented 3A–3I on phase-3. See [the journal](DEVELOPMENT_JOURNAL.md) for te
 **Acceptance** — Each distinct proposal closes once. Inconclusive and unserved regions remain visible. Late data cannot alter a snapshot. Reconcile observed body lengths against caps and ledger events. Check measured pacing and delay against predeclared tolerances on synthetic transfers. Display actual requests, returned regions and costs locally.
 
 ## Phase 4 · March 2027 · Paired experiments
+
+**Executed early on 16 December 2026.** Completed the audit and delivery correction, measured pacing, selected MOT17 training sources, froze sequence-disjoint data and two-bundle calibration, and tested the evaluator. The 28-transaction pilot preceded the held matrix. The accepted settings and [protocol](EXPERIMENT_PROTOCOL.md) were committed in c756068. All 112 held method blocks ran. A separate workload measured map toggling, retention, historical revisions and live priority. The [results](RESULTS_SUMMARY.md) include negative findings. The [reproduction guide](REPRODUCIBILITY.md) covers the 15 plot pairs and evidence tables. No dataset, environment, run or model is versioned. No new dependency was needed.
+
+**Review gate.** The study is descriptive and limited to public pedestrian annotations. Full-text gaps and broader novelty assessment remain open. Obtain approval before uploading phase-4 or starting Phase 5. The original planning targets follow.
 
 Before evaluation, validate the emulator's measured sleep error, stratify cold starts, measure processing estimates on validation frames and fix the trace and repetition plan. Include paired mapping on/off and history on/off comparisons with live priority. Report union of inspected candidate areas separately from the candidate count. Compare historical revision delay and additional bytes separately. Never substitute historical predictions for a missed live deadline.
 

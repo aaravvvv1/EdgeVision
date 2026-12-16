@@ -6,7 +6,22 @@ B.Tech major project · 21CSP401L · 2026–2027
 
 Can motion evidence help recover objects that a compressed preview misses, given the same byte budget and deadline as confidence-only recovery?
 
-**Phase 3 engineering prototype.** One local camera retains exact frames, sends JPEG previews and optional motion evidence, and serves crop requests. A frozen YOLO11n server admits work within byte and timing limits. The console shows inspection gaps and separate historical revisions. Results are demonstrations without ground-truth accuracy claims.
+**Phase 4 controlled evaluation.** The seven-method comparison used four held MOT17 source videos and 1,680 transactions. FIFO recovered 100 missed pedestrian instances and adaptive scheduling recovered 43. The lowest-rate profile failed for every method. The dashboard below remains a separate engineering demonstration.
+
+Start with [measured results](RESULTS_SUMMARY.md), [limitations](LIMITATIONS.md) and [reproduction commands](REPRODUCIBILITY.md). See [data and licensing](DATASET_CARD.md), [prospective protocol](EXPERIMENT_PROTOCOL.md), [scoring](EVALUATION_METHODS.md) and [prior work](RESEARCH_NOVELTY.md).
+
+To regenerate the held tables and figures from the recorded local files, use PowerShell at the workspace root.
+
+```powershell
+$env:PYTHONPATH = 'src'
+$py = '.\.venv\Scripts\python.exe'
+& $py -m edgevision.evaluation.analysis
+& $py -m edgevision.evaluation.history_analysis
+& $py -m edgevision.evaluation.audit
+& $py -m edgevision.evaluation.figures
+```
+
+The private Git repository excludes data, runs, models, environments and academic documents. A fresh checkout needs local assets before scoring. The lowest latency figures on dropped frames measure early rejection only.
 
 ## Launch on this Windows laptop
 

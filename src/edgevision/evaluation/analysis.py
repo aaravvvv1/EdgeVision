@@ -7,7 +7,6 @@ import numpy as np
 import pandas as pd
 
 from .metrics import ap, live, match, ratio, result_files, scores, truth
-from ..common.geometry import iou
 from ..server.fusion import area
 
 LEVELS = list(range(50,96,5))

@@ -1,5 +1,30 @@
 # EdgeVision development journal
 
+## 16 December 2026 · Phase 4
+
+Verified the private origin and reviewed history and exclusions. The approved phase-3 ref on GitHub matched ee0b3e00fc61f5b2474933b4e419229045a6137a after a normal push. Main and phase-2 stayed unchanged. Started local phase-4 from this exact revision.
+
+### Audit and changes
+
+- Verified cache identity includes camera, frame and admission. Originals are immutable copies, bounded by count, bytes and TTL. The eight-frame cap really does evict before 15 s. Keep the cap and measure that failure.
+- Examined confidence, tile coverage, motion components, overlap merging, crop restoration and containment/NMS. Motion area limits apply to motion candidates. All labels can trigger requests. Only person labels are scored. No heuristic was changed to favor P. Exposed the existing JPEG intercept and rejected reversed area intervals.
+- Reviewed adaptive estimates, reservations, serialized costs, actual caps and failure accounting. The Phase 3 final POST acknowledged processing while only GET exposed predictions. Added evaluation-only inline delivery, separate client and server flags, wait timestamps and full return pacing including overrun. Previously a rejected downlink allowance could abort before waiting. An infeasible upload still does not dispatch. The audit separates offered from actual bytes.
+- A received crop that timed out in inference could appear as a communication failure. Retain its expiration when receipt is known. Unseen uploads with a client error retain the communication layer. Two oversized reports in held B2/A3 remain explicitly identified in the ledger. Status layers are diagnostic.
+- Checked worker warm-up, CUDA synchronization, lock-held inference, link changes, queue bounds, leases, retry policy and append-only revisions. Added health fields for live activity, pending jobs, retained records, actual server PID and allocated tensors. The Windows Python launcher PID differed from the Uvicorn PID in the pilot. Only subsequent process samples are used.
+- Fresh camera namespaces reset temporal and cache state. Shared loaded GPU weights stay frozen. Approval for phase-4 upload remains outstanding. No merge or Phase 5 work.
+
+### Evidence log
+
+| Stage | Evidence |
+| --- | --- |
+| add3a67 | 112 tests. Synthetic pacing 96 directions, excess 0.093–1.064 ms, median 0.466. Official range download and CRC checks, 396 files and split manifest. |
+| 4e536bb | Pilot 22 of 28 timely. Four full uploads blocked and two HTTP 410 responses. Actual POST body checks passed. Calibration used 32 validation frames twice. Defaults had 22 timely vs 12. Actual JPEG minus estimate averaged −1,107 bytes on 63 uploads vs +148 on 67. Median crop handler 42.43 vs 43.14 ms. |
+| c756068 | Eleven evaluator checks passed. Defaults retained using validation F1. Locked protocol, scoring and profiles. Held 112 complete blocks. All unavailable attempts retained. |
+| e616d31 | Added frame, sequence, paired and historical analysis. Corrected a pandas gt method-name collision observed on pilot data. Ran 72 stress frames, 24 map trials, 96 history-arm frames and an extra 120 B1 validation checks. |
+| Report milestone | Verified six additional in-flight history overlaps, 2,403 held exchanges, all 15 PNG/SVG pairs, 127 deterministic tests in 8.22 s and one GPU test in 11.46 s. The initial Matplotlib font cache was unwritable outside the project. Redirected it under runs. pip check passed. All four pin lists matched. |
+
+The final raw JSON inventory covers 175 records in runs/evidence.sha256. Its Windows file SHA-256 is d41957ddbad272737c5145f99543cef393ae05f2bd7a92500498111d0a1f1016. Rechecked the six original hashes within this turn. See [measured results](RESULTS_SUMMARY.md), [limits](LIMITATIONS.md) and [commands](REPRODUCIBILITY.md). The data disfavor the adaptive ranking on these videos. Preserve the negative results.
+
 ## 16 December 2026 · Phase 2
 
 The accepted starting point was `acbf49c` on main. Inspected the private origin before development. It advertised no refs. Created phase-2 locally. All six academic document hashes matched the Phase 0 inventory after development.

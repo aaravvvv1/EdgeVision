@@ -1,5 +1,15 @@
 # EdgeVision architecture
 
+## Phase 4 evaluation boundary
+
+These decisions take precedence for experiments. The demonstration retains the Phase 3 acknowledgement contract. The evaluation client opts in with X-Deliver-Decision set to 1. On the final successful POST the server returns application/x-ndjson with the original acknowledgement and a second line of final predictions. It charges the newline and full prediction list before returning control to the event loop. Insufficient space omits that line and fails delivery. An empty array is a valid explicit decision. The bytes are charged to the whole frame. The proposal scheduler has no exact advance knowledge of this variable output size.
+
+Upload serialization and outbound propagation precede dispatch. An infeasible send records an offered length and no actual transfer. A sent response incurs the entire downlink delay before application parsing, including when that delay exhausts the communication allowance. An on-time server closure, an actual client decision and an identical diagnostic snapshot within the scoring contract are all required. Only admission through parsed reply is timed for client delivery. The separate diagnostic read verifies identity and data equality. Camera flags server_timely and client_timely remain distinct. A legacy acknowledgement alone never proves delivery of predictions.
+
+The evaluation package separates collection from annotation access. runner.py validates manifest hashes and issues independent block sessions, primes the preceding image, randomizes order and records resources. It reads annotation files only as opaque bytes for integrity checking. The detector receives no paths or GT. metrics.py loads labels offline. analysis.py reconstructs live measurements, per-sequence metrics and pairs. reliability.py records bursts, map toggles and overlapping polls. contention.py probes an already occupied GPU worker. history_analysis.py joins revisions to the exact admission at a fixed horizon. audit.py independently checks transfer formulas, caps and failure cases. figures.py renders the aggregate tables and selected measured examples.
+
+One server per collection shares weights and a bounded store. A fresh client per block resets cache, temporal state and accounting. Completed records from other namespaces may remain until the 64-record limit. Deferred queues are drained or allowed to expire between independent bursts. Controls, budgets, metric denominators and exclusions are specified in [the methods](EVALUATION_METHODS.md). Link rate zero means pacing disabled in every implemented mode.
+
 **Design status** — Phase 3 extends B0, B1 and B2 with P, A1, A2 and A3. The following Phase 3 decisions supersede the older Phase 2 defaults where they differ.
 
 ## Phase 3 implemented contracts
