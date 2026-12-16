@@ -2,8 +2,9 @@
 
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
-from time import monotonic_ns, sleep
+from time import perf_counter_ns, sleep
 from uuid import uuid4
 
 import cv2
@@ -16,6 +17,7 @@ from ..common.live import LiveFrame, Settings
 from ..common.multipart import encode_body
 from .encoding import make_crop, preview, replay
 from .frame_cache import FrameCache
+from .visual import render
 
 
 class Client:
@@ -31,7 +33,7 @@ class Client:
         self.cache = cache if cache is not None else FrameCache(ttl_ms=max(15000, self.cfg.deadline_ms))
 
     def run(self, image, variant, timestamp=0, side=480, quality=45, high=95):
-        key = self.sequence.issue(monotonic_ns())
+        key = self.sequence.issue(perf_counter_ns())
         clock = Deadline(key.admitted_ns, self.cfg.deadline_ms)
         self.cache.put(key, image)
         size, initial = preview(image, 8192 if variant == "B0" else side,
@@ -50,20 +52,23 @@ class Client:
                 kind, body = encode_body(message, data)
                 headers["Content-Type"] = kind
                 if variant != "B0":
-                    budget.reserve(len(body) + 256)
-                    budget.release(len(body) + 256)
+                    if len(body) + 256 > budget.remaining:
+                        raise ValueError("insufficient exchange budget")
                 if clock.expired:
                     raise TimeoutError("live deadline reached")
-            event = dict(path=path, up=len(body), jpeg=len(data or b""),
+            event = dict(path=path, attempted_bytes=len(body), jpeg=len(data or b""),
                          metadata=len(message.model_dump_json().encode()) if message else 0)
+            if path == "/crops":
+                event.update(roi_id=message.roi_id, status_sent=message.status)
             events.append(event)
-            start = monotonic_ns()
+            start = perf_counter_ns()
+            headers["X-Sent-Ns"] = str(start)
             response = self.http.request("POST" if message else "GET", self.base + path,
                                          data=body, headers=headers, timeout=65,
                                          allow_redirects=False)
-            elapsed = monotonic_ns() - start
-            server = int(response.headers["X-Server-Ns"])
-            event.update(status=response.status_code, down=len(response.content),
+            elapsed = perf_counter_ns() - start
+            server = int(response.headers.get("X-Server-Ns", "0"))
+            event.update(status=response.status_code, up=len(body), down=len(response.content),
                          http_ns=elapsed, server_ns=server, residual_ns=elapsed-server)
             if message:
                 budget.record("up", body)
@@ -87,16 +92,21 @@ class Client:
                     raise ValueError("unexpected crop receipt")
         except (requests.RequestException, TimeoutError, ValueError) as exc:
             report["error"] = str(exc)
-        report.update(transaction_ns=monotonic_ns()-key.admitted_ns, uplink=budget.uplink,
+        report.update(transaction_ns=perf_counter_ns()-key.admitted_ns, uplink=budget.uplink,
                       downlink=budget.downlink, total=budget.total)
         if events and events[0].get("status") == 200:
             while True:
-                result = exchange(f"/results/{frame.camera_id}/{frame.frame_id}")
+                try:
+                    result = exchange(f"/results/{frame.camera_id}/{frame.frame_id}")
+                except requests.RequestException as exc:
+                    report["inspection_error"] = str(exc)
+                    break
                 report["result"] = result.json()
-                if result.status_code == 200 or monotonic_ns() > clock.expires_ns + 1_000_000_000:
+                if result.status_code == 200 or perf_counter_ns() > clock.expires_ns + 1_000_000_000:
                     break
                 sleep(.1)
-        report["with_inspection"] = sum(e["up"] + e.get("down", 0) for e in events)
+        report["with_inspection"] = sum(e.get("up", 0) + e.get("down", 0) for e in events)
+        report["bytes_complete"] = all("status" in e for e in events)
         return report, pixels
 
 
@@ -123,6 +133,9 @@ def main():
         for variant in (["B0", "B1", "B2"] if args.variant == "all" else [args.variant]):
             report, pixels = client.run(image, variant, timestamp, args.side, args.quality, args.high)
             meta = report["frame"]
+            report["source_pixels_sha256"] = sha256(image.tobytes()).hexdigest()
+            report["synthetic"] = args.input is None
+            report["replay"] = dict(stride=args.stride, fps=args.fps, limit=args.limit)
             folder = Path("runs") / meta["camera_id"] / f"{meta['frame_id']}-{variant}"
             folder.mkdir(parents=True)
             (folder / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf8")
@@ -130,6 +143,10 @@ def main():
             cv2.imwrite(str(folder / "original.png"), image)
             for name, data in pixels.items():
                 (folder / f"{name}.jpg").write_bytes(data)
+            if report.get("result", {}).get("complete") and report["bytes_complete"]:
+                render(folder, report)
+            if "error" in report or not report.get("result", {}).get("complete"):
+                raise SystemExit(f"Incomplete exchange, see {folder}/summary.json")
 
 
 if __name__ == "__main__":

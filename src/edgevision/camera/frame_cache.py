@@ -1,7 +1,7 @@
 """Single-camera FIFO. The byte limit counts retained pixel arrays."""
 
 from collections import OrderedDict
-from time import monotonic_ns
+from time import perf_counter_ns
 
 import numpy as np
 
@@ -9,7 +9,7 @@ from ..common.contracts import FrameKey
 
 
 class FrameCache:
-    def __init__(self, capacity=8, max_bytes=128 << 20, ttl_ms=15000, clock=monotonic_ns):
+    def __init__(self, capacity=8, max_bytes=128 << 20, ttl_ms=15000, clock=perf_counter_ns):
         if any(type(n) is not int or n <= 0 for n in (capacity, max_bytes, ttl_ms)):
             raise ValueError("cache limits must be positive integers")
         self.capacity, self.max_bytes = capacity, max_bytes

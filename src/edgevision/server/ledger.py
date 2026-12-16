@@ -1,6 +1,6 @@
 """One live transaction. No pixels or model tensors are kept after inference."""
 
-from time import monotonic_ns
+from time import perf_counter_ns
 
 from ..common.accounting import ByteBudget, Deadline
 from ..common.contracts import CropRequest, FrameResponse, RegionOutcome
@@ -61,13 +61,15 @@ class Transaction:
             return
         for region in pending:
             region.update(state="expired", detail="no timely completion")
+        start = perf_counter_ns()
         self.final = fuse(self.accepted, self.settings.iou)
+        self.times["fusion_ns"] = perf_counter_ns() - start
         sources = {b.source for b in self.final}
         for roi, region in self.regions.items():
             if region["state"] == "processed":
                 region["state"] = "recovered" if roi in sources else "inconclusive"
             RegionOutcome.model_validate({k: v for k, v in region.items() if k != "rect"})
-        self.closed = monotonic_ns()
+        self.closed = perf_counter_ns()
         if self.timer:
             self.timer.cancel()
 

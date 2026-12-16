@@ -4,7 +4,7 @@ import argparse
 import asyncio
 from collections import OrderedDict
 from hashlib import sha256
-from time import monotonic_ns
+from time import perf_counter_ns
 
 import cv2
 import numpy as np
@@ -14,9 +14,34 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from ..common.contracts import CropReceipt, CropUpload, MAX_JPEG_BYTES
 from ..common.live import LiveFrame, Settings
 from ..common.multipart import MAX_METADATA_BYTES, decode_body, validate_crop_upload
-from .detector import Scripted
+from .detector import Scripted, Yolo
 from .fusion import restore
 from .ledger import ENVELOPE, Transaction
+
+
+class Traffic:
+    """Count each ASGI body chunk once, including rejected and duplicate exchanges."""
+
+    def __init__(self, app, totals):
+        self.app = app
+        self.totals = totals
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST":
+            return await self.app(scope, receive, send)
+
+        async def counted_receive():
+            event = await receive()
+            self.totals["up"] += len(event.get("body", b""))
+            return event
+
+        async def counted_send(event):
+            if event["type"] == "http.response.start" and event["status"] >= 400:
+                self.totals["errors"] += 1
+            self.totals["down"] += len(event.get("body", b""))
+            await send(event)
+
+        await self.app(scope, counted_receive, counted_send)
 
 
 async def read_upload(request, schema):
@@ -25,10 +50,14 @@ async def read_upload(request, schema):
         raise HTTPException(415, "multipart JPEG required")
     limit = MAX_JPEG_BYTES + MAX_METADATA_BYTES + 2048
     body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > limit:
-            raise HTTPException(413, "body too large")
-        body.extend(chunk)
+    try:
+        async with asyncio.timeout(10):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > limit:
+                    raise HTTPException(413, "body too large")
+                body.extend(chunk)
+    except TimeoutError as exc:
+        raise HTTPException(408, "body timed out") from exc
     try:
         message, image = decode_body(content_type, bytes(body), schema)
     except (ValueError, TypeError, KeyError, OSError) as exc:
@@ -51,26 +80,30 @@ def infer(detector, image, source):
                           cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
     if pixels is None:
         raise ValueError("unreadable JPEG")
-    start = monotonic_ns()
+    start = perf_counter_ns()
     boxes = detector.predict(pixels, source)
-    return boxes, monotonic_ns() - start
+    return boxes, perf_counter_ns() - start
 
 
 def create_app(detector, cfg):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     records = OrderedDict()
     lock = asyncio.Lock()
+    totals = dict(up=0, down=0, errors=0)
+    app.add_middleware(Traffic, totals=totals)
 
     @app.middleware("http")
     async def timing(request: Request, call_next):
-        request.state.start = monotonic_ns()
+        request.state.start = perf_counter_ns()
+        stamp = request.headers.get("X-Sent-Ns", "")
+        request.state.sent = int(stamp) if stamp.isascii() and stamp.isdigit() and len(stamp) <= 19 else 0
         response = await call_next(request)
-        response.headers["X-Server-Ns"] = str(monotonic_ns() - request.state.start)
+        response.headers["X-Server-Ns"] = str(perf_counter_ns() - request.state.start)
         return response
 
     @app.get("/health")
     async def health():
-        return {"settings": cfg, "detector": detector.info}
+        return {"settings": cfg, "detector": detector.info, "post_totals": totals.copy()}
 
     @app.post("/frames")
     async def frames(request: Request):
@@ -85,6 +118,8 @@ def create_app(detector, cfg):
             if frame.admitted_ns > start:
                 raise HTTPException(422, "future admission")
             tx = Transaction(frame, cfg, digest, start)
+            if frame.admitted_ns <= request.state.sent <= start:
+                tx.times["frame_to_handler_ns"] = start - request.state.sent
             if tx.clock.expired:
                 raise HTTPException(410, "expired frame")
             if frame.variant != "B0" and len(body) + ENVELOPE > cfg.budget:
@@ -101,9 +136,10 @@ def create_app(detector, cfg):
             except Exception as exc:
                 raise HTTPException(500, "preview processing failed") from exc
             tx.times["initial_detection_ns"] = elapsed
+            tx.detector_info = detector.info.copy()
             if not tx.clock.expired:
                 tx.propose(restore(boxes, frame.preview_size, frame.original_size))
-            tx.times["frame_processing_ns"] = monotonic_ns() - start
+            tx.times["frame_processing_ns"] = perf_counter_ns() - start
             records[index] = tx
             response = send(tx.reply, tx=tx)
             if not tx.closed:
@@ -141,6 +177,8 @@ def create_app(detector, cfg):
                 return receipt("invalid")
             tx.bytes.record("up", body)
             tx.seen[roi] = digest
+            if crop.admitted_ns <= request.state.sent <= request.state.start:
+                tx.times[roi + "_to_handler_ns"] = request.state.start - request.state.sent
             region = tx.regions[roi]
             status = "accepted"
             if crop.status != "ok":
@@ -153,6 +191,7 @@ def create_app(detector, cfg):
                         tx.close_if_ready()
                         return receipt("expired")
                     tx.times[roi + "_detection_ns"] = elapsed
+                    tx.detector_info = detector.info.copy()
                     mapped = restore(boxes, crop.encoded_size, tx.frame.original_size, crop.rect)
                     tx.crops[roi] = mapped
                     tx.accepted.extend(b for b in mapped if b.confidence >= cfg.accept)
@@ -162,7 +201,7 @@ def create_app(detector, cfg):
                         return receipt("expired")
                     region.update(state="error", detail="processing error")
                     status = "invalid"
-            tx.times[roi + "_processing_ns"] = monotonic_ns() - request.state.start
+            tx.times[roi + "_processing_ns"] = perf_counter_ns() - request.state.start
             return receipt(status, True)
 
     @app.get("/results/{camera_id}/{frame_id}")
@@ -172,21 +211,23 @@ def create_app(detector, cfg):
             raise HTTPException(404, "unknown frame")
         snapshot = tx.result()
         response.status_code = 200 if tx.closed else 202
-        return snapshot
+        return dict(snapshot, detector=tx.detector_info, settings=cfg)
 
     return app
 
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--yolo", action="store_true")
     parser.add_argument("--port", type=int, default=8000)
     for name, field in Settings.model_fields.items():
         parser.add_argument("--" + name.replace("_", "-"), type=type(field.default),
                             default=field.default)
     args = vars(parser.parse_args())
     port = args.pop("port")
+    yolo = args.pop("yolo")
     cfg = Settings(**args)
-    detector = Scripted()
+    detector = Yolo(cfg) if yolo else Scripted()
     uvicorn.run(create_app(detector, cfg), host="127.0.0.1", port=port,
                 limit_concurrency=8, access_log=False)
 

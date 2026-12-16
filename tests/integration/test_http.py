@@ -65,7 +65,7 @@ def post(client, path, meta, image):
 
 
 def submit(client, pixels, ttl=1500):
-    key = client.sequence.issue(time.monotonic_ns())
+    key = client.sequence.issue(time.perf_counter_ns())
     client.cache.put(key, pixels)
     size, image = preview(pixels, 32, 40)
     meta = LiveFrame(**key.model_dump(), original_size=(64, 32), preview_size=size,
@@ -97,3 +97,43 @@ def test_bad_http(client):
     headers = {"Content-Type": "multipart/form-data; boundary=t"}
     assert client.http.post(url, headers=headers, data=b"bad", timeout=5).status_code == 422
     assert client.http.get(client.base + "/results/missing/1", timeout=5).status_code == 404
+
+
+def test_rejected_traffic_counted(client):
+    def stats():
+        return client.http.get(client.base + "/health", timeout=5).json()["post_totals"]
+
+    before = stats()
+    bad = client.http.post(client.base + "/frames", timeout=5,
+                           files={"metadata": (None, b"{}", "application/json")})
+    after = stats()
+    assert bad.status_code == 422 and after["errors"] == before["errors"] + 1
+    assert after["up"] - before["up"] == len(bad.request.body)
+    assert after["down"] - before["down"] == len(bad.content)
+
+
+def test_missing_original_report(client, frames, frame):
+    meta, (crop, _) = submit(client, frames[frame])
+    failure = crop.model_copy(update={"status": "missing", "encoded_size": None})
+    assert post(client, "/crops", failure, None).status_code == 200
+    url = f"{client.base}/results/{meta.camera_id}/{meta.frame_id}"
+    record = client.http.get(url, timeout=5).json()
+    assert record["regions"][0]["detail"] == "missing"
+    assert not record["detections"]
+
+
+def test_unexpected_rect_and_conflict(client, frames, frame):
+    meta, (crop, jpeg) = submit(client, frames[frame])
+    bad = crop.model_copy(update={"rect": (0, 0, 32, 16)})
+    assert post(client, "/crops", bad, jpeg).status_code == 422
+    assert post(client, "/crops", crop, jpeg).status_code == 200
+    assert post(client, "/crops", crop, jpeg + b"x").status_code == 409
+
+
+def test_performance_clock_and_accounting(client, frames, frame):
+    report, _ = client.run(frames[frame], "B2")
+    times = report["result"]["timings_ns"]
+    assert 0 <= times["frame_to_handler_ns"] < report["events"][0]["http_ns"]
+    assert 0 <= times["r0_to_handler_ns"] < report["events"][1]["http_ns"]
+    assert report["with_inspection"] == report["total"] + report["events"][-1]["down"]
+    assert report["total"] <= client.cfg.budget

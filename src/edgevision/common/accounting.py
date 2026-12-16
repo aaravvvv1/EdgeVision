@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from time import monotonic_ns
+from time import perf_counter_ns
 from typing import Literal
 
 NS_PER_MS = 1_000_000
@@ -59,7 +59,7 @@ class Deadline:
     """One shared host clock. Once shortened, expiry can never move later."""
 
     def __init__(self, admitted_ns: int, duration_ms: int,
-                 clock: Callable[[], int] = monotonic_ns):
+                 clock: Callable[[], int] = perf_counter_ns):
         self.clock = clock
         self.admitted_ns = _count(admitted_ns)
         self.expires_ns = self.admitted_ns + _count(duration_ms) * NS_PER_MS
