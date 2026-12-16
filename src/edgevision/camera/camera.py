@@ -23,6 +23,7 @@ from .maps import overlay
 from PIL import Image
 from ..common.inspection import records
 from .motion import Motion
+from .deferred import HistoryClient
 from ..common.live import VARIANTS
 
 
@@ -39,6 +40,7 @@ class Client:
                              communication_ms=self.cfg.deadline_ms, processing_ms=self.cfg.deadline_ms)
         self.link = Link()
         self.motion = {v: Motion() for v in VARIANTS if not v.startswith("B")}
+        self.history = HistoryClient(self)
         self.sequence = FrameSequence("cam-" + uuid4().hex)
         self.cache = cache if cache is not None else FrameCache(ttl_ms=max(15000, self.cfg.deadline_ms))
 
@@ -137,6 +139,25 @@ class Client:
         return report, pixels
 
 
+def save_run(image, report, pixels):
+    """Persist camera-owned evidence after the timing window."""
+    meta = report["frame"]
+    report["source_pixels_sha256"] = sha256(image.tobytes()).hexdigest()
+    folder = Path("runs") / meta["camera_id"] / f"{meta['frame_id']}-{meta['variant']}"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf8")
+    cv2.imwrite(str(folder / "original.png"), image)
+    for name, data in pixels.items():
+        (folder / f"{name}.jpg").write_bytes(data)
+    if "inspection" in report:
+        original = Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+        overlay(original, report).save(folder / "inspection.png")
+        overlay(original, report, motion=True).save(folder / "motion.png")
+    if report.get("result", {}).get("complete") and report["bytes_complete"]:
+        render(folder, report)
+    return folder
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path)
@@ -156,13 +177,16 @@ def main():
     parser.add_argument("--budget", type=int)
     parser.add_argument("--motion-threshold", type=int, default=24)
     parser.add_argument("--no-map", action="store_true")
+    parser.add_argument("--deferred", action="store_true")
+    parser.add_argument("--deferred-budget", type=int, default=500000)
     args = parser.parse_args()
     client = Client(args.port)
     from ..common.network import Profile
     client.link = Link(Profile(up_mbps=args.up, down_mbps=args.down,
                                rtt_ms=args.rtt, jitter_ms=args.jitter))
     duration = args.deadline or client.cfg.deadline_ms
-    client.policy = Policy(mapping=not args.no_map, deadline_ms=duration, communication_ms=duration,
+    client.history = HistoryClient(client, args.deferred_budget)
+    client.policy = Policy(deferred=args.deferred, mapping=not args.no_map, deadline_ms=duration, communication_ms=duration,
                            processing_ms=duration, budget=args.budget or client.cfg.budget)
     for variant in client.motion:
         client.motion[variant] = Motion(args.motion_threshold)
@@ -175,25 +199,21 @@ def main():
     for timestamp, image in frames:
         for variant in (VARIANTS if args.variant == "all" else [args.variant]):
             report, pixels = client.run(image, variant, timestamp, args.side, args.quality, args.high)
-            meta = report["frame"]
-            report["source_pixels_sha256"] = sha256(image.tobytes()).hexdigest()
             report["synthetic"] = args.input is None
             report["replay"] = dict(stride=args.stride, fps=args.fps, limit=args.limit)
-            folder = Path("runs") / meta["camera_id"] / f"{meta['frame_id']}-{variant}"
-            folder.mkdir(parents=True)
-            (folder / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf8")
+            folder = save_run(image, report, pixels)
             print(folder, report["total"], "POST body bytes", report.get("error", ""))
-            cv2.imwrite(str(folder / "original.png"), image)
-            for name, data in pixels.items():
-                (folder / f"{name}.jpg").write_bytes(data)
-            if "inspection" in report:
-                original = Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
-                overlay(original, report).save(folder / "inspection.png")
-                overlay(original, report, motion=True).save(folder / "motion.png")
-            if report.get("result", {}).get("complete") and report["bytes_complete"]:
-                render(folder, report)
             if "error" in report or not report.get("result", {}).get("complete"):
                 raise SystemExit(f"Incomplete exchange, see {folder}/summary.json")
+
+    if args.deferred:
+        for turn in range(32):
+            history = client.history.poll(high=args.high)
+            destination = Path("runs") / client.sequence.camera_id / f"history-{turn}.json"
+            destination.write_text(json.dumps(history, indent=2), encoding="utf8")
+            print(destination, history["status"], history["bytes"])
+            if "revision" not in history:
+                break
 
 
 if __name__ == "__main__":

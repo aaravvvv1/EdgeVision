@@ -15,6 +15,7 @@ from ..common.contracts import CropReceipt, CropUpload, MAX_JPEG_BYTES
 from ..common.live import LiveFrame, Settings
 from ..common.multipart import MAX_METADATA_BYTES, decode_body, validate_crop_upload
 from .detector import Scripted, Yolo
+from .deferred import Archive, Poll
 from .fusion import restore
 from .ledger import ENVELOPE, Transaction
 
@@ -90,6 +91,7 @@ def infer(detector, image, source):
 def create_app(detector, cfg):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     records = OrderedDict()
+    archive = Archive()
     lock = asyncio.Lock()
     totals = dict(up=0, down=0, errors=0)
     app.add_middleware(Traffic, totals=totals)
@@ -124,6 +126,7 @@ def create_app(detector, cfg):
                 effective = cfg.model_copy(update={"deadline_ms": frame.policy.deadline_ms,
                                                    "budget": frame.policy.budget})
             tx = Transaction(frame, effective, digest, start)
+            tx.archive = archive
             if frame.admitted_ns <= request.state.sent <= start:
                 tx.times["frame_to_handler_ns"] = start - request.state.sent
             if tx.clock.expired:
@@ -134,6 +137,9 @@ def create_app(detector, cfg):
                 victim = next((k for k, v in records.items() if v.closed), None)
                 if victim is None:
                     raise HTTPException(503, "too many pending frames")
+                for job in list(archive.jobs.values()):
+                    if job.tx is records[victim]:
+                        archive.finish(job, "expired", "result retention limit")
                 del records[victim]
             tx.bytes.record("up", body)
             source = "full" if frame.variant == "B0" else "preview"
@@ -222,6 +228,60 @@ def create_app(detector, cfg):
         snapshot = tx.result()
         response.status_code = 200 if tx.closed else 202
         return dict(snapshot, detector=tx.detector_info, settings=tx.settings)
+
+    def live_pending():
+        return lock.locked() or any(tx.closed is None for tx in records.values())
+
+    @app.post("/deferred/poll")
+    async def poll(request: Request):
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body)+len(chunk) > 1024:
+                raise HTTPException(413, "poll too large")
+            body.extend(chunk)
+        try:
+            query = Poll.model_validate_json(bytes(body))
+        except ValueError as exc:
+            raise HTTPException(422, "invalid poll") from exc
+        return archive.poll(query, live_pending())
+
+    @app.post("/deferred/crops")
+    async def historical(request: Request):
+        crop, image, _, _ = await read_upload(request, CropUpload)
+        archive.expire()
+        key = crop.camera_id, crop.frame_id, crop.admitted_ns, crop.roi_id
+        job = archive.jobs.get(key)
+        if not job or not job.grant or job.lease_until <= perf_counter_ns():
+            return {"status": "duplicate or expired"}
+        if live_pending():
+            job.lease_until = perf_counter_ns()
+            return {"status": "live priority"}
+        try:
+            validate_crop_upload(job.tx.frame, job.grant, crop, image)
+        except ValueError:
+            return {"status": "invalid historical crop"}
+        if not image:
+            return archive.finish(job, "expired" if crop.status in ("missing","expired")
+                                  else "error", "original " + crop.status)
+        job.processing = True
+        async with lock:
+            try:
+                boxes, _ = await asyncio.to_thread(infer, detector, image, crop.roi_id)
+                mapped = restore(boxes, crop.encoded_size, job.tx.frame.original_size, crop.rect)
+            except Exception:
+                return archive.finish(job, "error", "processing failed")
+            if perf_counter_ns() >= job.expires:
+                return archive.finish(job, "expired", "late historical inference")
+            return archive.finish(job, "processed", "", mapped)
+
+    @app.get("/history/{camera_id}/{frame_id}")
+    async def history(camera_id: str, frame_id: int):
+        archive.expire()
+        tx = records.get((camera_id, frame_id))
+        if tx is None:
+            raise HTTPException(404, "unknown history")
+        return {"revisions": tx.history, "pending": [j.row["roi_id"]
+                for j in archive.jobs.values() if j.tx is tx]}
 
     return app
 

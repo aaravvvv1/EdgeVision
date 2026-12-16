@@ -25,6 +25,9 @@ class Transaction:
         self.closed = None
         self.final = []
         self.timer = None
+        self.archive = None
+        self.archived = False
+        self.history, self.historical_boxes = [], []
 
     def processing_expired(self):
         elapsed = sum(v for k, v in self.times.items() if k.endswith("_detection_ns"))
@@ -74,6 +77,8 @@ class Transaction:
             region["finished_ns"] = perf_counter_ns()
             RegionOutcome.model_validate({k: region[k] for k in RegionOutcome.model_fields})
         self.closed = perf_counter_ns()
+        if self.archive:
+            self.archive.enqueue(self)
         if self.timer:
             self.timer.cancel()
 
