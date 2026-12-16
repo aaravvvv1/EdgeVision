@@ -1,0 +1,20 @@
+{
+  "motion": 32,
+  "settings": {
+    "active_tile": 56,
+    "explained": 0,
+    "padding": 0.22,
+    "min_area": 0.002,
+    "max_area": 0.5,
+    "candidate": 0.08,
+    "accept": 0.4,
+    "containment": 0.8,
+    "fragment_ratio": 0.4,
+    "edge_margin": 0.05,
+    "bytes_per_pixel": 0.35,
+    "jpeg_intercept": 700,
+    "confidence_weight": 1.2,
+    "motion_weight": 0.8,
+    "crop_ms": 30
+  }
+}

@@ -1,6 +1,7 @@
 """Run one bounded, local-only FastAPI worker."""
 
 import argparse
+import json
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from collections import OrderedDict
@@ -76,6 +77,15 @@ def send(model, status=200, tx=None):
         if isinstance(model, CropReceipt):
             tx.regions[model.roi_id]["crop_exchange_bytes"] += len(body)
         tx.close_if_ready()
+        # Evaluation mode delivers the decision with the final acknowledgement.
+        # This runs synchronously before the event loop can expose the snapshot.
+        if tx.closed and getattr(tx, "deliver", False):
+            tail = b"\n" + json.dumps([b.model_dump() for b in tx.final],
+                                      separators=(",", ":")).encode()
+            if tx.frame.variant == "B0" or len(tail) <= tx.bytes.remaining:
+                tx.bytes.record("down", tail)
+                body += tail
+            return Response(body, status, media_type="application/x-ndjson")
     return Response(body, status, media_type="application/json")
 
 
@@ -126,7 +136,10 @@ def create_app(detector, cfg, worker=None):
 
     @app.get("/health")
     async def health():
-        return {"settings": cfg, "detector": detector.info, "post_totals": totals.copy()}
+        archive.expire()
+        return {"settings": cfg, "detector": detector.info, "post_totals": totals.copy(),
+                "transactions": len(records), "jobs": len(archive.jobs),
+                "running": len(running), "live_pending": live_pending()}
 
     @app.post("/frames")
     async def frames(request: Request):
@@ -145,6 +158,7 @@ def create_app(detector, cfg, worker=None):
                 effective = cfg.model_copy(update={"deadline_ms": frame.policy.deadline_ms,
                                                    "budget": frame.policy.budget})
             tx = Transaction(frame, effective, digest, start)
+            tx.deliver = request.headers.get("X-Deliver-Decision") == "1"
             tx.archive = archive
             if frame.admitted_ns <= request.state.sent <= start:
                 tx.times["frame_to_handler_ns"] = start - request.state.sent

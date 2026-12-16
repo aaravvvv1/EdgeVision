@@ -58,6 +58,7 @@ class Settings(Message):
     confidence_weight: float = Field(default=1., ge=0, le=10)
     motion_weight: float = Field(default=1., ge=0, le=10)
     bytes_per_pixel: float = Field(default=.55, gt=0, le=10)
+    jpeg_intercept: int = Field(default=800, ge=0, le=1000000)
     crop_ms: float = Field(default=40., gt=0, le=5000)
     max_regions: int = Field(default=4, ge=1, le=12)
     crop_cap: int = Field(default=100_000, ge=1, le=32 << 20)
@@ -66,6 +67,8 @@ class Settings(Message):
 
     @model_validator(mode="after")
     def thresholds(self):
+        if self.min_area > self.max_area:
+            raise ValueError("invalid area interval")
         if self.candidate >= self.accept:
             raise ValueError("candidate must be lower than acceptance")
         return self

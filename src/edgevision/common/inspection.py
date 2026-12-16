@@ -30,7 +30,7 @@ def records(report):
         state = r["state"]
         if state == "error":
             state = "processing_error"
-        if state == "expired" and report.get("error"):
+        if state == "expired" and report.get("error") and not r.get("received_ns"):
             state = "communication_error"
         rows.append(dict(r, state=state, label=r["roi_id"]))
     return dict(camera_id=frame["camera_id"], frame_id=frame["frame_id"],

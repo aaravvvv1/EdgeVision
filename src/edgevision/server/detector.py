@@ -67,6 +67,7 @@ class Yolo:
         if not result.boxes.data.is_cuda:
             raise RuntimeError("detector returned non-CUDA tensors")
         self.info.update(tensor_device=str(result.boxes.data.device),
+                         allocated_bytes=torch.cuda.memory_allocated(),
                          peak_allocated_bytes=torch.cuda.max_memory_allocated())
         boxes = []
         h, w = image.shape[:2]

@@ -12,7 +12,7 @@ def schedule(candidates, size, variant, cfg, link, remaining, ttl, communication
     rows = []
     for i, c in enumerate(candidates):
         rect = crop_pixels(c.norm, size)
-        estimate = ceil(area(rect) * cfg.bytes_per_pixel) + 800
+        estimate = ceil(area(rect) * cfg.bytes_per_pixel) + cfg.jpeg_intercept
         value = cfg.confidence_weight*c.uncertainty + cfg.motion_weight*c.motion
         priority = value * (1.25 if c.reason == "both" else 1) / (estimate + CONTROL)
         rows.append(dict(roi_id=f"r{i}", rect=rect, norm=c.norm, reason=c.reason,

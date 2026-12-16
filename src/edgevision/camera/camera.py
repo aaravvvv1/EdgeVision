@@ -28,7 +28,8 @@ from ..common.live import VARIANTS
 
 
 class Client:
-    def __init__(self, port=8000, cache=None):
+    def __init__(self, port=8000, cache=None, deliver=False):
+        self.deliver = deliver
         self.base = f"http://127.0.0.1:{port}"
         self.http = requests.Session()
         self.http.trust_env = False
@@ -82,10 +83,14 @@ class Client:
                 event.update(roi_id=message.roi_id, status_sent=message.status)
             events.append(event)
             if message:
+                if self.deliver:
+                    headers["X-Deliver-Decision"] = "1"
+                event["before_upload_ns"] = perf_counter_ns()
                 spent = sum(e.get("up_wait_ms", 0) + e.get("down_wait_ms", 0) for e in events)
                 self.link.delay("up", len(body), event,
                                 min(clock.remaining_ns / 1e6, policy.communication_ms-spent))
             start = perf_counter_ns()
+            event["dispatch_ns"] = start
             headers["X-Sent-Ns"] = str(start)
             response = self.http.request("POST" if message else "GET", self.base + path,
                                          data=body, headers=headers, timeout=65,
@@ -97,14 +102,23 @@ class Client:
             if message:
                 budget.record("up", body)
                 budget.record("down", response.content)
-                self.link.delay("down", len(response.content), event,
-                                policy.communication_ms-spent-event["up_wait_ms"]+1)
+                # Once a response has been sent, always model its full delivery.
+                self.link.delay("down", len(response.content), event)
+                event["received_ns"] = perf_counter_ns()
+                if spent + event["up_wait_ms"] + event["down_wait_ms"] > policy.communication_ms:
+                    raise TimeoutError("communication allowance exhausted on receipt")
             response.raise_for_status()
-            return response
+            if not message:
+                return response
+            ack, separator, decision = response.content.partition(b"\n")
+            if separator:
+                report["delivered"] = json.loads(decision)
+                event["decision_bytes"] = len(decision) + 1
+            return ack
 
         try:
             response = exchange("/frames", frame, initial)
-            grants = FrameResponse.model_validate_json(response.content)
+            grants = FrameResponse.model_validate_json(response)
             frame.require_same_frame(grants)
             for roi in grants.requests:
                 clock.shorten(roi.ttl_ms)
@@ -112,7 +126,7 @@ class Client:
                 if data:
                     pixels[roi.roi_id] = data
                 answer = exchange("/crops", crop, data)
-                receipt = CropReceipt.model_validate_json(answer.content)
+                receipt = CropReceipt.model_validate_json(answer)
                 frame.require_same_frame(receipt)
                 if receipt.roi_id != roi.roi_id or receipt.status != "accepted":
                     raise ValueError("unexpected crop receipt")
@@ -132,6 +146,13 @@ class Client:
                 if result.status_code == 200 or perf_counter_ns() > clock.expires_ns + 1_000_000_000:
                     break
                 sleep(.1)
+        result = report.get("result", {})
+        report["server_timely"] = bool(result.get("on_time"))
+        report["client_timely"] = bool(
+            self.deliver and "error" not in report and report["server_timely"]
+            and report["transaction_ns"] <= policy.deadline_ms * 1_000_000
+            and report.get("delivered") == result.get("detections")
+            and "delivered" in report)
         if policy.mapping:
             report["inspection"] = records(report)
         report["with_inspection"] = sum(e.get("up", 0) + e.get("down", 0) for e in events)
