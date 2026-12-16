@@ -6,9 +6,61 @@ B.Tech major project · 21CSP401L · 2026–2027
 
 Can motion evidence help recover objects that a compressed preview misses, given the same byte budget and deadline as confidence-only recovery?
 
-A camera process will retain the original frame and send a JPEG preview. A local FastAPI server will use frozen YOLO detections and motion tiles to request specific crops. The camera will return pixels from that exact frame. The server will merge detections and show which regions remain unresolved.
+**Phase 3 engineering prototype.** One local camera retains exact frames, sends JPEG previews and optional motion evidence, and serves crop requests. A frozen YOLO11n server admits work within byte and timing limits. The console shows inspection gaps and separate historical revisions. Results are demonstrations without ground-truth accuracy claims.
 
-**Phase 2 prototype.** The camera and FastAPI server run as separate processes. The server uses scripted detections or a frozen YOLO11n on CUDA. B0, B1 and confidence-only B2 work over localhost. Motion, inspection mapping, deferred recovery, controlled network profiles and the dashboard are future work. See the [development journal](DEVELOPMENT_JOURNAL.md).
+## Launch on this Windows laptop
+
+From the repository root use PowerShell. The existing environment needs no activation. This starts the GPU server and opens Streamlit. Stop both with Ctrl+C in the launcher terminal.
+
+```powershell
+.\Start-EdgeVision.ps1
+```
+
+If script execution is restricted, use the equivalent command below. Open [the console](http://127.0.0.1:8501) after startup if needed.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\launch.py
+```
+
+Choose an authorized clip from data/raw or the bundled bus sample. Select a configuration and press Start. Pause, resume or stop between frames. A replay starts a new camera namespace. Link and encoding controls apply to subsequent transactions. Use stride 15 with the 30 FPS sample for half-second source intervals. For historical work enable deferral before replay, lower the budget enough to skip some candidates, stop live traffic, restore link capacity and use **History → Poll historical queue** before cache expiry. Each click handles at most one job. A historical result is separate from the selected live frame.
+
+## Phase 3 commands
+
+Run each demonstration separately. The synthetic scenarios cover conventional recovery, motion-only proposals, a skipped region, recovery after link restoration and an expired original. The GPU video command runs seven variants for three samples using 2 Mbps up, 5 Mbps down, 20 ms RTT and a 1,000 ms live deadline. A nonzero exit may indicate a missed transaction. Keep its JSON.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\demo.py --scenarios
+.\.venv\Scripts\python.exe scripts\demo.py --yolo --video
+Get-ChildItem .\runs -Recurse -Filter summary.json
+Get-ChildItem .\runs -Recurse -Filter inspection.png
+```
+
+For manual startup use the following commands in **separate** terminals from the root. Skip server and dashboard startup when the launcher is running.
+
+```powershell
+# Terminal A
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m edgevision.server.server --yolo --port 8000
+
+# Terminal B
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m streamlit run src\edgevision\dashboard\app.py --server.address 127.0.0.1 --server.port 8501
+
+# Terminal C, independent camera
+$env:PYTHONPATH = "src"
+foreach ($mode in "B0","B1","B2","P","A1","A2","A3") {
+    .\.venv\Scripts\python.exe -m edgevision.camera.camera --input data/raw/traffic.mp4 --variant $mode --limit 3 --stride 15 --fps 2 --up 2 --down 5 --rtt 20 --deadline 1000 --budget 600000
+}
+```
+
+Use `--variant all` to compare the same decoded pixels within one replay. Options include `--no-map`, `--motion-threshold 24`, `--jitter 5`, `--processing-ms 600`, `--communication-ms 800`, `--deferred --deferred-budget 500000`. The CLI polls after live replay. Default replay without an input uses a synthetic frame. Open inspection.png, motion.png, comparison.png, summary.json and history-*.json in the printed folders. Intermediate results may contain identifiable people. Never commit them.
+
+The local 62-frame example is the [Ultralytics tracking example](https://docs.ultralytics.com/modes/), stored as data/raw/traffic.mp4. It is a pedestrian scene. A fresh checkout can obtain it once for local demo use as follows.
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri 'https://ultralytics.com/assets/solutions_ci_demo.mp4' -OutFile data/raw/traffic.mp4
+if ((Get-FileHash data/raw/traffic.mp4).Hash -ne 'a8b0df3073740f808aa0aca3cff7787140837bfa24e01c934ba2cca474fd03cc') { throw 'Sample differs from the reviewed clip' }
+```
 
 ## Start here
 
@@ -37,9 +89,9 @@ Use PowerShell in the repository root. Activation is optional. These commands us
 
 The deterministic suite uses synthetic images, local video, a fake clock and an independent Uvicorn subprocess. Allow loopback connections. The CUDA script checks a matrix product and torchvision NMS. Run the real model test separately.
 
-## Demonstrate the prototype
+## Additional image checks
 
-From the repository root in PowerShell, the first command starts and stops a temporary scripted server and runs a synthetic camera. The second verifies YOLO on the bundled Ultralytics bus sample. The third starts a local CUDA server and runs all three baselines on that same sample.
+From the repository root in PowerShell, the first command starts and stops a temporary scripted server and runs a synthetic camera. The second verifies YOLO on the bundled Ultralytics bus sample. The third starts a local CUDA server and runs all seven configurations on that same sample.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\demo.py
@@ -61,7 +113,7 @@ $env:PYTHONPATH = "src"
 .\.venv\Scripts\python.exe -m edgevision.server.server --yolo --port 8000 --candidate 0.10 --accept 0.50 --iou 0.50 --padding 0.15 --deadline-ms 5000 --budget 600000 --crop-cap 100000 --max-regions 4
 ```
 
-In terminal B run each variant. Use `--variant all` for one replay of all three configurations. Without an input the client uses a synthetic image.
+In terminal B run each variant. Use `--variant all` for one replay of all seven configurations. Without an input the client uses a synthetic image.
 
 ```powershell
 $env:PYTHONPATH = "src"
@@ -81,7 +133,7 @@ The thresholds and caps are demonstration defaults. Keep them fixed for the samp
 
 ## Recreate on Windows x64
 
-For a fresh checkout use 64-bit CPython 3.12 (tested on 3.12.0). Confirm the first command reports 3.12. The [general pins](requirements.txt), [CUDA pins](requirements-cuda.txt) and [YOLO pins](requirements-yolo.txt) cover all 57 distributions. Keep the indexes separate. The GPU wheels require several GB of downloads.
+For a fresh checkout use 64-bit CPython 3.12 (tested on 3.12.0). Confirm the first command reports 3.12. The [general pins](requirements.txt), [CUDA pins](requirements-cuda.txt), [YOLO pins](requirements-yolo.txt) and [dashboard pins](requirements-dashboard.txt) cover all 72 distributions. Keep the indexes separate. The GPU wheels require several GB of downloads.
 
 ```powershell
 python --version
@@ -90,6 +142,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cu126 -r requirements-cuda.txt
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -c requirements.txt -c requirements-cuda.txt -r requirements-yolo.txt
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -c requirements.txt -c requirements-cuda.txt -c requirements-yolo.txt -r requirements-dashboard.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe scripts\check_cuda.py
@@ -100,7 +153,7 @@ The [official PyTorch version table](https://pytorch.org/get-started/previous-ve
 For a local pin comparison, the following PowerShell command should print nothing.
 
 ```powershell
-Compare-Object (Get-Content requirements.txt,requirements-cuda.txt,requirements-yolo.txt) (.\.venv\Scripts\python.exe -m pip freeze --all)
+Compare-Object (Get-Content requirements.txt,requirements-cuda.txt,requirements-yolo.txt,requirements-dashboard.txt) (.\.venv\Scripts\python.exe -m pip freeze --all)
 ```
 
 ### Local model

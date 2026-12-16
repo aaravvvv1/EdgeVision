@@ -10,7 +10,7 @@
 
 ## Invariants
 
-- Keep inspection completeness mapping and deferred recovery as research proposals until their phases. Record spatial provenance and uncertainty. Unassessed pixels imply no safety or recall guarantee.
+- Treat implemented inspection mapping and deferred recovery as unproven research proposals. Record spatial provenance and uncertainty. Unassessed pixels imply no safety or recall guarantee.
 - Never let deferred work extend a live deadline, consume a live reservation or rewrite a live result. Use bounded historical retention, exact frame keys, separate caps and versioned historical outputs. Give live work priority.
 - Review DDS, MacEdge and ZoomPatch before any novelty claim. B2 is a confidence-only baseline.
 
@@ -20,6 +20,10 @@
 - Use authorized footage only. No identification of people or live traffic-control decisions. Keep services on loopback.
 - Use sequence-disjoint validation and test data, independent annotations and identical paired conditions. Freeze settings before test. Keep reference detections separate from labels.
 - Never invent results or claim novelty from summaries. Distinguish synthetic fixtures, literature values, hypotheses and measured runs. Report negative results and limitations.
+
+- Use one frozen model across B0/B1/B2/P/A1/A2/A3. Keep the demo port local, preserve exact paired frame IDs and keep replay results separate from held-out evaluation.
+- Include rejected and late messages in reports. Keep emulated link waits separate from measured HTTP. Test dynamic links, immutable live closure and idle-only historical polling before changing scheduling.
+- Keep the four requirements files aligned with the isolated interpreter. Review history and ignore rules before staging. Never publish branches without explicit user approval.
 
 ## Verification
 

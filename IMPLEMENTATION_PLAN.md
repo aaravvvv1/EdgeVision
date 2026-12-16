@@ -1,6 +1,6 @@
 # EdgeVision implementation plan
 
-The dates follow the briefing's tentative academic schedule. Confirm review dates with the department. Phase 2 engineering is implemented and awaiting review. The academic novelty review remains open.
+The dates follow the briefing's tentative academic schedule. Confirm review dates with the department. Phase 2 was accepted. Phase 3 is implemented and awaiting review. The academic novelty review remains open.
 
 ## Phase 0 · 16 December 2026 · Workspace and design
 
@@ -51,7 +51,11 @@ Before experiments, address partial-object duplicates using validation imagery, 
 
 **Acceptance** — Demonstrate a repeatable preview → request → crop → final result using the frozen model and separate processes. Show the original frame ID, request, timing and ledger. A synthetic detector test alone cannot establish the TRL 3 target.
 
-## Phase 3 · February 2027 · Motion and bounded scheduling
+## Phase 3 · Engineering review · 16 December 2026
+
+Implemented 3A–3I on phase-3. See [the journal](DEVELOPMENT_JOURNAL.md) for test evidence, recorded exceptions and limitations. All seven configurations run locally. Real-video trials are smoke tests only. Independent assessment of partial-object errors, scheduling estimates and historical benefit remains open. Approval is required before uploading this branch.
+
+### Original February planning targets
 
 - Prototype inspection map layers from live ledger geometry. Test overlapping outcomes, missing evidence and distinct communication and processing failures. Review ZoomPatch alongside DDS and MacEdge before claiming any distinction.
 - Then evaluate deferred recovery independently behind an opt-in setting. Test queue saturation, duplicate keys, independent byte and time caps, frame eviction and historical versioning. Under contention verify live priority and identical frozen live snapshots before and after deferred updates. Keep live and historical recall and costs separate.
@@ -64,6 +68,8 @@ Before experiments, address partial-object duplicates using validation imagery, 
 **Acceptance** — Each distinct proposal closes once. Inconclusive and unserved regions remain visible. Late data cannot alter a snapshot. Reconcile observed body lengths against caps and ledger events. Check measured pacing and delay against predeclared tolerances on synthetic transfers. Display actual requests, returned regions and costs locally.
 
 ## Phase 4 · March 2027 · Paired experiments
+
+Before evaluation, validate the emulator's measured sleep error, stratify cold starts, measure processing estimates on validation frames and fix the trace and repetition plan. Include paired mapping on/off and history on/off comparisons with live priority. Report union of inspected candidate areas separately from the candidate count. Compare historical revision delay and additional bytes separately. Never substitute historical predictions for a missed live deadline.
 
 Check VisDrone video access and usage terms before acquiring a small authorized subset. Target 3–5 short fixed or stabilized sequences and 300–1,000 labeled sampled frames if feasible. Check camera movement and class coverage first. Split by sequence before calibration. Keep chronological neighbors for motion. Still images may support confidence-only checks.
 
