@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from collections import OrderedDict
@@ -138,7 +139,7 @@ def create_app(detector, cfg, worker=None):
     async def health():
         archive.expire()
         return {"settings": cfg, "detector": detector.info, "post_totals": totals.copy(),
-                "transactions": len(records), "jobs": len(archive.jobs),
+                "pid": os.getpid(), "transactions": len(records), "jobs": len(archive.jobs),
                 "running": len(running), "live_pending": live_pending()}
 
     @app.post("/frames")
