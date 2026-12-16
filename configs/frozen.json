@@ -1,0 +1,65 @@
+{
+ "motion": 24,
+ "settings": {
+  "candidate": 0.1,
+  "accept": 0.5,
+  "iou": 0.5,
+  "padding": 0.15,
+  "containment": 0.85,
+  "fragment_ratio": 0.35,
+  "edge_margin": 0.03,
+  "active_tile": 40,
+  "explained": 0.5,
+  "min_area": 0.001,
+  "max_area": 0.65,
+  "confidence_weight": 1.0,
+  "motion_weight": 1.0,
+  "bytes_per_pixel": 0.55,
+  "jpeg_intercept": 800,
+  "crop_ms": 40.0,
+  "max_regions": 4,
+  "crop_cap": 100000,
+  "budget": 600000,
+  "deadline_ms": 5000
+ },
+ "matrix": [
+  "low",
+  "mid",
+  "fast",
+  "high"
+ ],
+ "profiles": {
+  "pilot": [
+   2,
+   80,
+   600
+  ],
+  "low": [
+   0.5,
+   150,
+   300
+  ],
+  "mid": [
+   1,
+   80,
+   600
+  ],
+  "fast": [
+   2,
+   20,
+   600
+  ],
+  "high": [
+   5,
+   20,
+   1000
+  ]
+ },
+ "seed": 407,
+ "budget": 60000,
+ "side": 480,
+ "preview": 45,
+ "high": 95,
+ "down": 5,
+ "split_sha256": "30d0b522c87468683658a3d363bc887e81fe3ddfb53e20435ad6d1b7b20d7f69"
+}
