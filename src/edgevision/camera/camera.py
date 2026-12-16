@@ -196,6 +196,7 @@ def main():
         synthetic = np.zeros((480, 800, 3), np.uint8)
         synthetic[120:360, 200:600] = (20, 120, 240)
         frames = [(0, synthetic)]
+    failures = 0
     for timestamp, image in frames:
         for variant in (VARIANTS if args.variant == "all" else [args.variant]):
             report, pixels = client.run(image, variant, timestamp, args.side, args.quality, args.high)
@@ -204,7 +205,8 @@ def main():
             folder = save_run(image, report, pixels)
             print(folder, report["total"], "POST body bytes", report.get("error", ""))
             if "error" in report or not report.get("result", {}).get("complete"):
-                raise SystemExit(f"Incomplete exchange, see {folder}/summary.json")
+                print(f"Incomplete exchange, see {folder}/summary.json")
+                failures += 1
 
     if args.deferred:
         for turn in range(32):
@@ -214,6 +216,8 @@ def main():
             print(destination, history["status"], history["bytes"])
             if "revision" not in history:
                 break
+    if failures:
+        raise SystemExit(f"{failures} incomplete exchanges, inspect the saved summaries")
 
 
 if __name__ == "__main__":

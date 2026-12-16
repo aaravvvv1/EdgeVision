@@ -46,6 +46,14 @@ class Yolo:
                          torch=str(torch.__version__), ultralytics=ultralytics.__version__, imgsz=640)
         start = perf_counter_ns()
         self.predict(np.zeros((640, 640, 3), np.uint8), "warmup")
+        # Exercise postprocessing on a synthetic input before timed requests.
+        import torchvision
+        torchvision.ops.nms(torch.tensor([[0.,0.,2.,2.]],device="cuda"),
+                            torch.tensor([.9],device="cuda"), .5)
+        probe = np.random.default_rng(3).integers(0,256,(360,640,3),dtype=np.uint8)
+        self.model.predict(source=probe, imgsz=640, device=0, verbose=False,
+                           conf=.0001, iou=settings.iou, max_det=100, save=False)
+        torch.cuda.synchronize()
         self.info["warmup_ns"] = perf_counter_ns() - start
         torch.cuda.reset_peak_memory_stats()
 

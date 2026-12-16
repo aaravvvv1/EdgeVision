@@ -89,10 +89,10 @@ def infer(detector, image, source):
     return boxes, perf_counter_ns() - start
 
 
-def create_app(detector, cfg):
+def create_app(detector, cfg, worker=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     records = OrderedDict()
-    worker = ThreadPoolExecutor(max_workers=1)
+    worker = worker or ThreadPoolExecutor(max_workers=1)
     running = set()
 
     async def predict(image, source, deadline):
@@ -325,9 +325,11 @@ def main():
     port = args.pop("port")
     yolo = args.pop("yolo")
     cfg = Settings(**args)
-    detector = Yolo(cfg) if yolo else Scripted()
-    uvicorn.run(create_app(detector, cfg), host="127.0.0.1", port=port,
-                limit_concurrency=8, access_log=False)
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        # Initialize CUDA on the same thread that will handle every inference.
+        detector = worker.submit(Yolo, cfg).result() if yolo else Scripted()
+        uvicorn.run(create_app(detector, cfg, worker), host="127.0.0.1", port=port,
+                    limit_concurrency=8, access_log=False)
 
 
 if __name__ == "__main__":

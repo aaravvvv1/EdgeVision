@@ -89,7 +89,9 @@ class Transaction:
                     variant=self.frame.variant, revision=0, complete=self.closed is not None,
                     processing_expired=self.processing_expired(),
                     deadline_ns=self.clock.expires_ns, finalized_ns=self.closed,
-                    on_time=self.closed <= self.clock.expires_ns if self.closed else None,
+                    on_time=(self.closed <= self.clock.expires_ns and
+                             "initial_timeout_ns" not in self.times and
+                             not self.processing_expired()) if self.closed else None,
                     initial=self.initial, detections=self.final, requests=self.reply.requests,
                     fusion_rejections=getattr(self, "rejections", {}),
                     inspection=summarize(self.regions.values()),
