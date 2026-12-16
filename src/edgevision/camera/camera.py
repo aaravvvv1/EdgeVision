@@ -1,0 +1,136 @@
+"""Synchronous replay client. Health and result inspection are separate from POST costs."""
+
+import argparse
+import json
+from pathlib import Path
+from time import monotonic_ns, sleep
+from uuid import uuid4
+
+import cv2
+import numpy as np
+import requests
+
+from ..common.accounting import ByteBudget, Deadline
+from ..common.contracts import CropReceipt, FrameResponse, FrameSequence
+from ..common.live import LiveFrame, Settings
+from ..common.multipart import encode_body
+from .encoding import make_crop, preview, replay
+from .frame_cache import FrameCache
+
+
+class Client:
+    def __init__(self, port=8000, cache=None):
+        self.base = f"http://127.0.0.1:{port}"
+        self.http = requests.Session()
+        self.http.trust_env = False
+        health = self.http.get(self.base + "/health", timeout=5, allow_redirects=False)
+        health.raise_for_status()
+        self.info = health.json()
+        self.cfg = Settings(**self.info["settings"])
+        self.sequence = FrameSequence("cam-" + uuid4().hex)
+        self.cache = cache if cache is not None else FrameCache(ttl_ms=max(15000, self.cfg.deadline_ms))
+
+    def run(self, image, variant, timestamp=0, side=480, quality=45, high=95):
+        key = self.sequence.issue(monotonic_ns())
+        clock = Deadline(key.admitted_ns, self.cfg.deadline_ms)
+        self.cache.put(key, image)
+        size, initial = preview(image, 8192 if variant == "B0" else side,
+                                high if variant == "B0" else quality)
+        frame = LiveFrame(**key.model_dump(), source_timestamp_ms=timestamp,
+                          original_size=image.shape[1::-1], preview_size=size,
+                          variant=variant, ttl_ms=clock.ttl_ms)
+        events, pixels = [], {"preview": initial}
+        budget = ByteBudget(self.cfg.budget)
+        report = dict(config=self.info, frame=frame.model_dump(), events=events,
+                      encoding=dict(side=side, preview_quality=quality, high_quality=high))
+
+        def exchange(path, message=None, data=None):
+            headers, body = {}, b""
+            if message is not None:
+                kind, body = encode_body(message, data)
+                headers["Content-Type"] = kind
+                if variant != "B0":
+                    budget.reserve(len(body) + 256)
+                    budget.release(len(body) + 256)
+                if clock.expired:
+                    raise TimeoutError("live deadline reached")
+            event = dict(path=path, up=len(body), jpeg=len(data or b""),
+                         metadata=len(message.model_dump_json().encode()) if message else 0)
+            events.append(event)
+            start = monotonic_ns()
+            response = self.http.request("POST" if message else "GET", self.base + path,
+                                         data=body, headers=headers, timeout=65,
+                                         allow_redirects=False)
+            elapsed = monotonic_ns() - start
+            server = int(response.headers["X-Server-Ns"])
+            event.update(status=response.status_code, down=len(response.content),
+                         http_ns=elapsed, server_ns=server, residual_ns=elapsed-server)
+            if message:
+                budget.record("up", body)
+                budget.record("down", response.content)
+            response.raise_for_status()
+            return response
+
+        try:
+            response = exchange("/frames", frame, initial)
+            grants = FrameResponse.model_validate_json(response.content)
+            frame.require_same_frame(grants)
+            for roi in grants.requests:
+                clock.shorten(roi.ttl_ms)
+                crop, data = make_crop(self.cache, frame, grants, roi, high)
+                if data:
+                    pixels[roi.roi_id] = data
+                answer = exchange("/crops", crop, data)
+                receipt = CropReceipt.model_validate_json(answer.content)
+                frame.require_same_frame(receipt)
+                if receipt.roi_id != roi.roi_id or receipt.status != "accepted":
+                    raise ValueError("unexpected crop receipt")
+        except (requests.RequestException, TimeoutError, ValueError) as exc:
+            report["error"] = str(exc)
+        report.update(transaction_ns=monotonic_ns()-key.admitted_ns, uplink=budget.uplink,
+                      downlink=budget.downlink, total=budget.total)
+        if events and events[0].get("status") == 200:
+            while True:
+                result = exchange(f"/results/{frame.camera_id}/{frame.frame_id}")
+                report["result"] = result.json()
+                if result.status_code == 200 or monotonic_ns() > clock.expires_ns + 1_000_000_000:
+                    break
+                sleep(.1)
+        report["with_inspection"] = sum(e["up"] + e.get("down", 0) for e in events)
+        return report, pixels
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--variant", choices=["B0", "B1", "B2", "all"], default="B2")
+    parser.add_argument("--side", type=int, default=480)
+    parser.add_argument("--quality", type=int, default=45)
+    parser.add_argument("--high", type=int, default=95)
+    parser.add_argument("--limit", type=int, default=1)
+    parser.add_argument("--stride", type=int, default=1)
+    parser.add_argument("--fps", type=float, default=2)
+    args = parser.parse_args()
+    client = Client(args.port)
+    if args.input:
+        frames = replay(args.input, args.limit, args.stride, args.fps)
+    else:
+        synthetic = np.zeros((480, 800, 3), np.uint8)
+        synthetic[120:360, 200:600] = (20, 120, 240)
+        frames = [(0, synthetic)]
+    for timestamp, image in frames:
+        for variant in (["B0", "B1", "B2"] if args.variant == "all" else [args.variant]):
+            report, pixels = client.run(image, variant, timestamp, args.side, args.quality, args.high)
+            meta = report["frame"]
+            folder = Path("runs") / meta["camera_id"] / f"{meta['frame_id']}-{variant}"
+            folder.mkdir(parents=True)
+            (folder / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf8")
+            print(folder, report["total"], "POST body bytes", report.get("error", ""))
+            cv2.imwrite(str(folder / "original.png"), image)
+            for name, data in pixels.items():
+                (folder / f"{name}.jpg").write_bytes(data)
+
+
+if __name__ == "__main__":
+    main()
