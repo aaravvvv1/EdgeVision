@@ -47,6 +47,10 @@ class Settings(Message):
     explained: Unit = 0.5
     min_area: Unit = 0.001
     max_area: Unit = 0.65
+    confidence_weight: float = Field(default=1., ge=0, le=10)
+    motion_weight: float = Field(default=1., ge=0, le=10)
+    bytes_per_pixel: float = Field(default=.55, gt=0, le=10)
+    crop_ms: float = Field(default=40., gt=0, le=5000)
     max_regions: int = Field(default=4, ge=1, le=12)
     crop_cap: int = Field(default=100_000, ge=1, le=32 << 20)
     budget: int = Field(default=600_000, gt=0)
