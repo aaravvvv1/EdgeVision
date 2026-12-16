@@ -4,12 +4,10 @@ from time import perf_counter_ns
 
 from ..common.accounting import ByteBudget, Deadline
 from ..common.contracts import CropRequest, FrameResponse, RegionOutcome
-from ..common.geometry import crop_pixels
-from .fusion import combine, proposals
-
-# Conservative space for the response envelope, each request, multipart overhead and receipt.
-ENVELOPE = 256
-CONTROL = 2048
+from ..common.live import Policy
+from .fusion import combine
+from .scheduler import schedule, ENVELOPE, CONTROL
+from .candidate import generate
 
 
 class Transaction:
@@ -35,26 +33,22 @@ class Transaction:
         cfg = self.settings
         self.initial = boxes
         self.accepted = [b for b in boxes if b.confidence >= cfg.accept]
-        if self.frame.variant != "B2":
-            return
+        f = self.frame
+        policy = f.policy or Policy()
+        candidates = generate(boxes, f.original_size, f.motion_grid, f.variant, cfg)
         requests = []
-        available = self.bytes.remaining - ENVELOPE
-        for index, norm in enumerate(proposals(boxes, self.frame.original_size, cfg)):
-            roi = f"r{index}"
-            region = {"roi_id": roi, "rect": crop_pixels(norm, self.frame.original_size),
-                      "reason": "low_confidence", "state": "requested", "detail": None}
-            self.regions[roi] = region
-            ttl = self.clock.ttl_ms
-            if not ttl:
-                region["state"] = "deadline_skipped"
-            elif available <= CONTROL or len(requests) >= cfg.max_regions:
-                region.update(state="budget_skipped", detail="request or byte limit")
-            else:
-                cap = min(available - CONTROL, cfg.crop_cap)
-                requests.append(CropRequest(frame_id=self.frame.frame_id, roi_id=roi,
-                                            bbox_norm=norm, reason="low_confidence",
-                                            max_bytes=cap, ttl_ms=ttl))
-                available -= CONTROL + cap
+        link = policy.link
+        comm = policy.communication_ms - link.transfer_ms(self.bytes.uplink, "up") - link.rtt_ms/2
+        processing = policy.processing_ms - self.times.get("initial_detection_ns", 0)/1e6
+        rows = schedule(candidates, f.original_size, f.variant, cfg, link, self.bytes.remaining,
+                        self.clock.ttl_ms, comm, processing)
+        for row in rows:
+            roi = row["roi_id"]
+            self.regions[roi] = row
+            if row["state"] == "requested":
+                requests.append(CropRequest(frame_id=f.frame_id, roi_id=roi,
+                                            bbox_norm=row["norm"], reason=row["reason"],
+                                            max_bytes=row["cap"], ttl_ms=max(1,self.clock.ttl_ms)))
         self.reply = FrameResponse(**self.key, requests=tuple(requests))
 
     def close_if_ready(self):
@@ -74,7 +68,7 @@ class Transaction:
                 region["state"] = "recovered" if roi in sources else "inconclusive"
                 if roi not in sources:
                     region["detail"] = self.rejections.get(roi, "no qualifying unique box")
-            RegionOutcome.model_validate({k: v for k, v in region.items() if k != "rect"})
+            RegionOutcome.model_validate({k: region[k] for k in RegionOutcome.model_fields})
         self.closed = perf_counter_ns()
         if self.timer:
             self.timer.cancel()

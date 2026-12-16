@@ -91,6 +91,18 @@ def test_late(client, frames, frame):
     assert client.http.get(url, timeout=5).json()["regions"][0]["state"] == "expired"
 
 
+@pytest.mark.parametrize("variant", ["P", "A1", "A2", "A3"])
+def test_paired_motion(client, frames, frame, variant):
+    image = frames[frame].copy()
+    start, _ = client.run(image, variant)
+    assert start["frame"]["motion_grid"] is None
+    image[:12, :12] = 0
+    report, _ = client.run(image, variant, 500)
+    assert report["frame"]["previous_id"] == start["frame"]["frame_id"]
+    assert report["motion_grid_bytes"] > 0
+    assert any(r["reason"].startswith("motion") for r in report["result"]["requests"])
+
+
 def test_bad_http(client):
     url = client.base + "/frames"
     assert client.http.post(url, data=b"bad", timeout=5).status_code == 415

@@ -19,6 +19,8 @@ from ..common.multipart import encode_body
 from .encoding import make_crop, preview, replay
 from .frame_cache import FrameCache
 from .visual import render
+from .motion import Motion
+from ..common.live import VARIANTS
 
 
 class Client:
@@ -33,6 +35,7 @@ class Client:
         self.policy = Policy(deadline_ms=self.cfg.deadline_ms, budget=self.cfg.budget,
                              communication_ms=self.cfg.deadline_ms, processing_ms=self.cfg.deadline_ms)
         self.link = Link()
+        self.motion = {v: Motion() for v in VARIANTS if not v.startswith("B")}
         self.sequence = FrameSequence("cam-" + uuid4().hex)
         self.cache = cache if cache is not None else FrameCache(ttl_ms=max(15000, self.cfg.deadline_ms))
 
@@ -43,13 +46,20 @@ class Client:
         self.cache.put(key, image)
         size, initial = preview(image, 8192 if variant == "B0" else side,
                                 high if variant == "B0" else quality)
-        frame = LiveFrame(**key.model_dump(), source_timestamp_ms=timestamp,
+        motion_start = perf_counter_ns()
+        grid, prior = (self.motion[variant].observe(key, timestamp, image)
+                       if variant in self.motion else (None, None))
+        motion_ns = perf_counter_ns()-motion_start if variant in self.motion else 0
+        frame = LiveFrame(motion_grid=grid, previous_id=prior, **key.model_dump(), source_timestamp_ms=timestamp,
                           original_size=image.shape[1::-1], preview_size=size,
                           variant=variant, ttl_ms=clock.ttl_ms, policy=policy)
         events, pixels = [], {"preview": initial}
         budget = ByteBudget(policy.budget)
         report = dict(config=self.info, frame=frame.model_dump(), events=events,
                       encoding=dict(side=side, preview_quality=quality, high_quality=high))
+
+        report.update(motion_ns=motion_ns, motion_grid_bytes=len(json.dumps(grid, separators=(",", ":")))
+                      if grid else 0)
 
         def exchange(path, message=None, data=None):
             headers, body = {}, b""
@@ -126,15 +136,30 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path)
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--variant", choices=["B0", "B1", "B2", "all"], default="B2")
+    parser.add_argument("--variant", choices=[*VARIANTS, "all"], default="B2")
     parser.add_argument("--side", type=int, default=480)
     parser.add_argument("--quality", type=int, default=45)
     parser.add_argument("--high", type=int, default=95)
     parser.add_argument("--limit", type=int, default=1)
     parser.add_argument("--stride", type=int, default=1)
     parser.add_argument("--fps", type=float, default=2)
+    parser.add_argument("--up", type=float, default=0)
+    parser.add_argument("--down", type=float, default=0)
+    parser.add_argument("--rtt", type=float, default=0)
+    parser.add_argument("--jitter", type=float, default=0)
+    parser.add_argument("--deadline", type=int)
+    parser.add_argument("--budget", type=int)
+    parser.add_argument("--motion-threshold", type=int, default=24)
     args = parser.parse_args()
     client = Client(args.port)
+    from ..common.network import Profile
+    client.link = Link(Profile(up_mbps=args.up, down_mbps=args.down,
+                               rtt_ms=args.rtt, jitter_ms=args.jitter))
+    duration = args.deadline or client.cfg.deadline_ms
+    client.policy = Policy(deadline_ms=duration, communication_ms=duration,
+                           processing_ms=duration, budget=args.budget or client.cfg.budget)
+    for variant in client.motion:
+        client.motion[variant] = Motion(args.motion_threshold)
     if args.input:
         frames = replay(args.input, args.limit, args.stride, args.fps)
     else:
@@ -142,7 +167,7 @@ def main():
         synthetic[120:360, 200:600] = (20, 120, 240)
         frames = [(0, synthetic)]
     for timestamp, image in frames:
-        for variant in (["B0", "B1", "B2"] if args.variant == "all" else [args.variant]):
+        for variant in (VARIANTS if args.variant == "all" else [args.variant]):
             report, pixels = client.run(image, variant, timestamp, args.side, args.quality, args.high)
             meta = report["frame"]
             report["source_pixels_sha256"] = sha256(image.tobytes()).hexdigest()

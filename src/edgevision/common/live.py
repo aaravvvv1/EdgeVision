@@ -17,15 +17,23 @@ class Policy(Message):
     deferred: bool = False
 
 
+VARIANTS = ("B0", "B1", "B2", "P", "A1", "A2", "A3")
+
+
 class LiveFrame(FrameMetadata):
+    previous_id: int | None = Field(default=None, ge=0)
     policy: Policy | None = None
-    variant: Literal["B0", "B1", "B2"]
+    variant: Literal["B0", "B1", "B2", "P", "A1", "A2", "A3"]
 
     @model_validator(mode="after")
     def check_full(self):
         if self.variant == "B0" and self.original_size != self.preview_size:
             raise ValueError("B0 requires the original dimensions")
-        if self.motion_grid is not None:
+        if (self.previous_id is None) != (self.motion_grid is None):
+            raise ValueError("motion requires a paired identity")
+        if self.previous_id is not None and self.previous_id >= self.frame_id:
+            raise ValueError("invalid prior ID")
+        if self.motion_grid is not None and self.variant.startswith("B"):
             raise ValueError("motion is outside B0-B2")
         return self
 
