@@ -50,3 +50,17 @@ htmlcov/
 *.mp4
 *.avi
 *.mkv
+*.tmp
+*.pem
+*.key
+*.pfx
+*.jpg
+*.jpeg
+*.png
+*.webp
+credentials*.json
+secrets.*
+.cache/
+/tmp/
+/data/splits/*
+!/data/splits/.gitkeep

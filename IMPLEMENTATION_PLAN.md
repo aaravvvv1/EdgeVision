@@ -49,6 +49,9 @@ Supervisor feedback is pending. Make no novelty claim until the full comparison 
 
 ## Phase 3 · February 2027 · Motion and bounded scheduling
 
+- Prototype inspection map layers from live ledger geometry. Test overlapping outcomes, missing evidence and distinct communication and processing failures. Review ZoomPatch alongside DDS and MacEdge before claiming any distinction.
+- Then evaluate deferred recovery independently behind an opt-in setting. Test queue saturation, duplicate keys, independent byte and time caps, frame eviction and historical versioning. Under contention verify live priority and identical frozen live snapshots before and after deferred updates. Keep live and historical recall and costs separate.
+
 - Add thumbnail differences, grid encoding, unmatched-motion proposals, overlap merging, greedy scheduling, deadline closure and complete ledger logging.
 - Add a shared paced uplink and injected round-trip delay. Start at 2 fps. Bound queues and record missed admissions when deadlines overlap. Build a Streamlit viewer from recorded events.
 

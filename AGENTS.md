@@ -10,6 +10,10 @@
 
 ## Invariants
 
+- Keep inspection completeness mapping and deferred recovery as research proposals until their phases. Record spatial provenance and uncertainty. Unassessed pixels imply no safety or recall guarantee.
+- Never let deferred work extend a live deadline, consume a live reservation or rewrite a live result. Use bounded historical retention, exact frame keys, separate caps and versioned historical outputs. Give live work priority.
+- Review DDS, MacEdge and ZoomPatch before any novelty claim. B2 is a confidence-only baseline.
+
 - The camera keeps a bounded cache of exact originals. Never replace an expired frame with a newer frame. Validate every identifier, rectangle, byte limit and deadline.
 - Preserve independent confidence and motion triggers. Track every distinct proposed region, including failures. Inconclusive or missing evidence stays unresolved. A detection score is not a truth probability.
 - Measure both directions, including control traffic and failures. Count queueing and processing time. Keep late results out of finalized decisions.
