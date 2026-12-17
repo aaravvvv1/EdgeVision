@@ -1,6 +1,19 @@
 # Reproducing the local study
 
-Run from the Windows repository root in PowerShell. See [README](README.md) for the four pinned requirements and checkpoint verification. Use the existing .venv. No extra packages were needed. Preserve the recorded runs. Collection directories are named explicitly and isolated from the dashboard. Results remain in ignored runs and data folders. Use a fresh workspace for a new reproduction with the same output names. Keep the six academic originals private.
+## Verified offline procedure for the measurement laptop
+
+Run `.\.venv\Scripts\python.exe scripts\verify_evidence.py` from the root. It checks pinned inventories, manifest members and academic originals, copies only necessary local inputs to a temporary workspace, invokes both phases' analysis modules and checks generated files. No model inference or network access is required. **Do not run the individual analysis commands below over the originals.** Their fixed output paths would replace protected evidence.
+
+With the existing interpreter, 12 Phase 4 tables/audit files, seven Phase 5 CSVs and 17 PNGs matched byte for byte. All 17 rebuilt SVGs parsed as XML. SVG dates and generated element IDs may differ. Independent validation of study timing requires the original recordings. Follow [Phase 5 reproduction](PROJECT_EVIDENCE.md) after preparing the Phase 4 subset in a separate checkout. Preserve authoritative manifests and snapshots. Use [Installation](INSTALLATION_GUIDE.md) for versions and weights.
+
+For the bounded release exercise start the launcher, then in another PowerShell terminal run the following. Substitute the API port in use. The test repeats validation frames, leaves raw records in a new JSONL file and stops at 600 seconds or 1,800 attempts, whichever comes first.
+
+```powershell
+$env:PYTHONPATH = 'src'
+.\.venv\Scripts\python.exe scripts\validate_release.py --port 8000
+```
+
+Run from the Windows repository root in PowerShell. See [Installation](INSTALLATION_GUIDE.md) for the four pinned requirements and checkpoint verification. Use the existing .venv. No extra packages were needed. Preserve the recorded runs. Collection directories are named explicitly and isolated from the dashboard. Results remain in ignored runs and data folders. Use a fresh workspace for a new reproduction with the same output names. Keep the six academic originals private.
 
 ## Read existing evidence offline
 
@@ -52,6 +65,6 @@ The pilot snapshot names add3a67 as its base. The pilot runner was being tested 
 
 ## What to inspect
 
-- Verify the SHA-256 of the original weights against [README](README.md), the manifest hash against [protocol](EXPERIMENT_PROTOCOL.md) and every input against the per-member manifest. The audit recomputes member hashes, original-to-decision identity, timing arithmetic, stationary proxies and failure breakdowns.
+- Verify the SHA-256 of the original weights against [Installation](INSTALLATION_GUIDE.md), the manifest hash against [protocol](EXPERIMENT_PROTOCOL.md) and every input against the per-member manifest. The audit recomputes member hashes, original-to-decision identity, timing arithmetic, stationary proxies and failure breakdowns.
 - Use the summary CSVs for paired and per-sequence comparisons. Find an exact attempt in runs/held/MOT17-04-FRCNN-1-P.json by source frame, for example 264. Reports preserve JPEG lengths, link events, crop geometry, protocol state, lower scores, detector timing and diagnostic inspection. Never merge historical data into frames.csv.
 - Compare both arms of runs/reliability/MOT17-11-FRCNN-0.json and the corresponding -1.json. Polls and versioned revisions are separate. The supplementary unpaced overlap pairs are under runs/contention/probe.json.

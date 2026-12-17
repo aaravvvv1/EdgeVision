@@ -1,12 +1,22 @@
 # EdgeVision implementation plan
 
+## Phase 6 · 17 December 2026 · Final engineering freeze
+
+- [x] Preserve history. Verify private origin and push only accepted phase-5 at faef6f2. Branch phase-6 locally.
+- [x] Audit the fixed scope, correct lifecycle, status, identity and failure reporting. Leave the detector, scheduling policies, scoring and frozen configurations unchanged.
+- [x] Exercise all seven modes, five scripted scenarios twice in fresh browser sessions, real video, dynamic links, contention, expiry, unavailable server and repeated launch/stop. Verify bounded operation for at least ten minutes.
+- [x] Run deterministic and CUDA tests, dependency checks and isolated evidence regeneration. Document operation, viva roles, licensing, recovery and release gates.
+- [ ] Owner approval for fast-forward, remote publication and tag. Verify remote ancestry again immediately before any approved operation.
+
+The [acceptance record](RELEASE_CHECKLIST.md) supersedes earlier milestones and upload gates below, which are historical. Software development stops at this scope. The supervisor's title decision and academic write-up remain separate.
+
 The dates follow the briefing's tentative academic schedule. Phase 4 was accepted and pushed separately at c99c0a2. Phase 5 was executed locally on 17 December 2026. External publication and the manuscript remain outside the current authorization.
 
 ## Phase 0 · 16 December 2026 · Workspace and design
 
 - Inventory the workspace, read the six originals including tables and slides, and check the shared architecture diagram.
 - Audit the host and dependencies, initialize local Git, create the directory layout and document protocol decisions.
-- Verify SHA-256 hashes of all six originals against the starting inventory, check Git exclusions and validate documentation links. See [README](README.md) for the host snapshot.
+- Verify SHA-256 hashes of all six originals against the starting inventory, check Git exclusions and validate documentation links. See [Installation](INSTALLATION_GUIDE.md) for the tested host and pins.
 
 ## Phase 1 · December 2026 · Environment and contracts
 

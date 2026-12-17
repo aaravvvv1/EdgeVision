@@ -1,4 +1,18 @@
-# Five-minute faculty demonstration
+# Seven-minute faculty demonstration
+
+## Running order and speaking roles
+
+| Time | Lead | Screen and explanation |
+| --- | --- | --- |
+| 0:00–1:30 | Camera | State the bandwidth problem. In **Live replay** choose traffic.mp4, P, stride 15, 2 Mbps up, 5 down, RTT 20 ms, live 1000 ms, budget 600000 B, preview 480 quality 45 and overlay on. Press **Start**. Point to the RTX GPU, server input, **Camera & crops** and **Link timing**. Distinguish JPEG bytes, measured HTTP and the extra emulated waits. |
+| 1:30–2:30 | Server | Once replay completes, switch to **Faculty demo**. State that the detector is scripted. Run A and B. Show the exact request, the two JPEGs and the refused candidate. |
+| 2:30–4:30 | Server | Run C, then D. Pause on D. Point out the server's rectangle, ACK, original eviction, retained bytes, crop transmission and the separate revision. Show the live result on the left. |
+| 4:30–5:15 | Evaluation | Run E. Point to the expiry reason, evicted original and zero historical crop POST bytes. No substitution is permitted. |
+| 5:15–7:00 | Evaluation | Open [results](FINAL_RESULTS.md) and the [historical graph](runs/phase5/derived/historical.png). Quote the 88.78% high-rate byte saving with lower F1, FIFO's advantage, and 19 historical gains per repeat at extra cost. Finish with the sample, safety and timing limits. |
+
+**Backup if live equipment fails.** Open the genuine [video screen](runs/phase6/screens/Live.png), [camera view](runs/phase6/screens/Camera.png) and [timing](runs/phase6/screens/Link.png) from the local evidence folder. Then step through [A](runs/phase6/screens/A.png), [B](runs/phase6/screens/B.png), [C](runs/phase6/screens/C.png), [D](runs/phase6/screens/D.png) and [E](runs/phase6/screens/E.png). Identify these as saved scripted outcomes. Use [recorded event JSON](runs/phase6/faculty), [Phase 4 table](runs/tables/profile-mode.csv) and [Phase 5 table](runs/phase5/derived/arms.csv) offline. The private backup mirrors these relative paths under private. Do not project the academic originals or personal folders.
+
+## Exact controls
 
 From the EdgeVision root in PowerShell, run the existing launcher.
 

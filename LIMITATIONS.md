@@ -1,5 +1,11 @@
 # Interpretation limits
 
+## Release boundary
+
+This is a single-laptop, soft-deadline research prototype. The ten-minute validation sampled resource usage between transactions. It does not establish overnight stability, maximum transient RAM, independent network performance or production readiness. The server and camera cache are volatile. Refreshing the browser loses session control. Saved files remain on disk without an automatic deletion policy. Keep the loopback service on a trusted machine. No CPU-only inference or fresh-machine setup has been validated.
+
+Phase 5 used one additional moving-camera sequence with repeated frames. The 38 historical gains pool two observations of 19 gains each. More traffic, slower admission, retention refusals, two outstanding budget-limited grants and 16 new false positives constrain the interpretation. No inference about independent people, statistical significance or general superiority follows. See [the comparison](FINAL_RESULTS.md).
+
 - This is a controlled, single-laptop evaluation of YOLO11n pedestrian detection. Four held sources, one run order and adjacent frames provide weak independent evidence. Even a large object count cannot justify narrow uncertainty estimates. The rotating four-profile design mixes source time, bandwidth, RTT and deadline. Do not claim isolated link effects.
 - The MOT17 source is public training data. Our clipping, ignore and single-class detection protocol differs from official tracking metrics. AP applies to delivered detections at the operating score cutoff. The test has no complete annotations for other COCO classes. No hidden-test, unrestricted detector AP, multiclass mAP or generalized accuracy claim is supported.
 - Zero transmitted bytes can mean the initial upload was blocked. Always read byte totals with delivery rates. The high-throughput comparison is the cleanest here. The emulator measures paced application bodies over loopback, without packet overhead, congestion, physical isolation or losses. Pacing delays are application-level handoffs. The real socket returns before the artificial downlink wait ends. Nominal timing is sensitive to Windows scheduling and GPU power state. A short stress test cannot exclude slow leaks or prove hard deadlines. The main run is serial and demand-driven.

@@ -1,5 +1,19 @@
 # EdgeVision development journal
 
+## 17 December 2026 · Phase 6 · v1.0.0
+
+After the connector returned 404, authenticated GitHub metadata confirmed the private repository. The reviewed branch was clean, tracked assets and history were scanned and only phase-5 was pushed at faef6f2f5adc901754f3b099888e2eab055686cc. Created local phase-6 there. No merge or tag.
+
+- Audited source and entry points for exact identity, bounds, expiry, errors, accounting, deadlines, resource ownership and UI session state. The server rejects conflicting and duplicate exchanges within retention, limits transaction and job counts and uses a single worker. A timed-out kernel may finish late. Research collectors depend on the measured subset and shared monotonic clock. The formal evaluator and follow-up analyses remain unchanged.
+- 810462d fixed working-directory dependence, readiness checks, occupied ports, shutdown handling, diagnostic identity and control read bounds. Made saved summaries atomic, guarded narrow image rendering and image-write failures, distinguished actual transport from prepared crops and limited historical controls to the matching camera. Scripted A displays the transmitted JPEGs. Older summaries can lack per-region cost. Preserve that uncertainty.
+- The existing 8000/8501 session stayed up. Used 18000/18501. Three launch cycles stopped with Ctrl+C. The test shell reports interruption exit 1, including clean child shutdown. The first session logged Windows connection-reset callbacks after browser disconnects. Subsequent stops showed orderly shutdown. Listener and worker checks showed no test orphans. Early browser automation attempts misread the dropdown and tab elements or encountered terminal encoding issues. Verified two new files per letter after correcting the test harness, plus actual video playback in Chrome.
+- 06d0cde isolates analysis regeneration and supplies the bounded workload. See [the recorded measures](RELEASE_CHECKLIST.md). The ten-minute run includes a generic historical failure. af3bcbc explicitly distinguishes historical inference timeouts. No retroactive attribution was made. The Phase 4 reliability and Phase 5 block files contain zero processing-failed outcomes. All 1,160 available held diagnostic keys, 288 independent and 24 validation keys matched. These changes can affect invalid exchanges or prospective timing. They do not change the recorded measurements.
+- The first full pass was 143 tests in 29.69 s. The added timeout regression brought the final run to 144 in 22.71 s. The separate GPU check passed in 11.28 s. All 72 pins matched, pip check passed. Checked the model and demonstration clip digests. Preserved the protected originals and both inventories. No software installation, paid service, new research study or manuscript.
+
+The original guard hashes CRLF for configs/frozen.json and LF for the evaluation Python files. Scoped Git line-ending attributes preserve these bytes on a new clone without changing measurement files.
+
+[Release notes](CHANGELOG.md) and [recovery procedure](RECOVERY.md) close the engineering work. The local bundle and verification receipt are generated after the final commit. Any final remote action needs fresh approval.
+
 ## 17 December 2026 · Phase 5
 
 GitHub connector returned 404. Direct authenticated GitHub metadata confirmed the private origin. Pushed only phase-4 at c99c0a27a02ac15268e001e504e9e9b829a1bbf1. Verified all four remote refs and started phase-5 from that commit. Protected 175 original JSON files and a wider 236-file inventory, SHA-256 412d2c9a94e3bb3a5c879e0eb1897ce8f92f15be8b65b6146013689d39633763.

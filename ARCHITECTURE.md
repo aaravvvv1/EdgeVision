@@ -1,5 +1,13 @@
 # EdgeVision architecture
 
+## v1.0.0 runtime boundary
+
+The [release checklist](RELEASE_CHECKLIST.md) freezes the fourteen capabilities through Phase 5. The defaults remain 127.0.0.1 on 8000 and 8501. The launcher resolves the repository root from its own path and passes a process-local EDGEVISION_PORT to the dashboard for an optional alternative API port. It checks for a Python 3.12 project environment, files and distinct free ports before spawning processes. The existing detector verifies the weight digest, CUDA tensors and warm-up. The supervisor checks the returned worker PID against its own process tree and waits for Streamlit health before browser opening. Ctrl+C allows child shutdown before a bounded fallback on owned processes.
+
+The camera checks the diagnostic result's camera, frame and admission before confirming delivery. Control bodies have a 10-second read timeout. Historical inference timeouts close as expired with their own reason. Other processing errors stay errors. Neither can reopen the live result. The dashboard's current camera alone owns polling. Summaries appear after the frame images have been written. The UI keeps 100 paths per active session, 64 recent polls and a 160-record saved picker. Raw evidence on disk persists until separately archived. Guided recordings now go to runs/phase6/faculty.
+
+Current modules supersede the early planning names below. Link pacing lives in common/network.py, scoring in evaluation and followup, and the UI in dashboard/app.py. The dashboard requests final prediction delivery. The stand-alone CLI defaults to the earlier acknowledgement mode. See [the installation guide](INSTALLATION_GUIDE.md) for local setup.
+
 ## Phase 5 • Selective retention after closure
 
 Version zero still ends on the original deadline. All earlier methods remain available. A deferred-enabled camera opts into full or region storage on the initial request via X-Retain. The same opt-in is used on both managed arms. The legacy absence of this header preserves the Phase 4 path. As in earlier measurements, HTTP headers are outside serialized body accounting.

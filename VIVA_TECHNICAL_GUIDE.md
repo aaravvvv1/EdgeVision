@@ -1,5 +1,11 @@
 # EdgeVision viva guide
 
+## Three speakers
+
+1. The camera lead explains why full JPEG transfer is expensive. Demonstrate a 480-pixel preview and the padded crop. In D the original rectangle [140, 84, 660, 396) has 520 × 312 pixels. Multiplying by three BGR channels gives 486,720 retained bytes. The transmitted JPEG and control messages have different sizes.
+2. The server lead traces independent proposal triggers, the request cap, admission estimate, fusion and immutable live closure. Explain why an uncertain prediction can motivate a crop and why a high score still needs labels. Show one late or refused request and the separate revision.
+3. The evaluation lead distinguishes labels, protocol recoveries and new ground-truth matches. Quote the high-rate byte and F1 trade-off, the FIFO counterexample, the two repetitions and extra historical false positives. Describe the single-laptop and sample limitations. Use the [timed presentation](FACULTY_DEMO.md).
+
 **What problem are we solving?** A small JPEG preview saves bandwidth but can hide useful detail. The server can request a sharper region. If time or bytes run out, the system can record exactly where inspection stopped and revisit selected pixels later.
 
 **What runs where?** OpenCV at the camera keeps the current image, makes previews and crops, and calculates motion. FastAPI on loopback receives JPEGs. A single worker runs the frozen YOLO11n model on CUDA. Streamlit displays the results. This laptop emulates two endpoints. There is no WAN, hosted inference or detector training.

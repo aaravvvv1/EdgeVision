@@ -1,0 +1,3 @@
+# Reproduce the bytes covered by the original Phase 5 checksum guard.
+configs/frozen.json text eol=crlf
+src/edgevision/evaluation/*.py text eol=lf

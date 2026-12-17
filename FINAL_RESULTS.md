@@ -1,5 +1,13 @@
 # Faculty findings • 17 December 2026
 
+## Final interpretation at code freeze
+
+At **5 Mbps up, 5 Mbps down, 20 ms RTT and 1,000 ms**, all methods delivered all 60 decisions. P used **88.78% fewer application bytes** than B0 (30,152 versus 268,721 per frame), with lower pedestrian F1 (.4463 versus .4691). A2 FIFO reached .4715. At 0.5 Mbps and 300 ms no method delivered a timely decision. Across profiles, failed admissions distort the byte averages. The link is emulated on one computer.
+
+Across all profiles P reached .3791 F1 versus B1 .3702, B2 .3861 and A2 .3971. P gained 43 previously missed annotations, lost eight initial matches and added 23 crop false positives. It used 60.68% more bytes than B1. Motion alone gained one and added seven crop false positives. P's map recorded 419 inspections among 1,948 candidates, including 344 inconclusive and 75 protocol recoveries. **1,873 remained unresolved**. A surviving prediction does not establish a true match. The map does not measure the safety of uncovered space.
+
+The Phase 5 result of **38 pooled historical gains means 19 matches in each of two repeats of the same 24 frames**. These observations can count the same person repeatedly, even within a repeat. There were 16 additional historical false positives. No statistical significance, global novelty, safety guarantee or general advantage is claimed. Phase 6 reliability checks are excluded from both studies.
+
 **A camera can retain the exact pixels of a skipped region and answer later without changing the live decision.** On one new moving-camera video this recovered more annotated pedestrian instances than either full-frame approach. The extra communication, delay and slower capture cadence matter.
 
 ## Frozen Phase 4 reference

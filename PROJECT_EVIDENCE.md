@@ -1,5 +1,12 @@
 # Evidence index
 
+## Final software validation · separate from the research samples
+
+- [Release checks](RELEASE_CHECKLIST.md), [ten-minute raw log](runs/phase6/soak-1797523837204089400.jsonl) and [summary](runs/phase6/soak-summary.json). One line per attempt. Resources are sampled after work. The generator is [validate_release.py](scripts/validate_release.py).
+- [All modes, three video samples](runs/cam-711d0ccaa6134a0f878642968ffba04d), [browser frame](runs/cam-7a0bc77104974ff880f59d4e007a312a/4-P/summary.json), [replay](runs/cam-f63b756e18fc4a0cb668dec969163e8c) and [targeted history check](runs/phase6/postfix-video.json).
+- [Real YOLO replay](runs/phase6/screens/Live.png), [camera and crops](runs/phase6/screens/Camera.png), [link](runs/phase6/screens/Link.png), [scripted A](runs/phase6/screens/A.png), [B](runs/phase6/screens/B.png), [C](runs/phase6/screens/C.png), [D](runs/phase6/screens/D.png), [E](runs/phase6/screens/E.png) and [two fresh records per lesson at freeze](runs/phase6/faculty).
+- Run `.\.venv\Scripts\python.exe scripts\verify_evidence.py` to verify both studies in place and regenerate derived files in temporary storage. **The legacy commands below must run only in a separate reproduction workspace.** They write fixed paths. The release backup inventory covers the local evidence and the bundle. None of the local media or measurement links resolve on a code-only checkout.
+
 The six academic originals are private. [Faculty results](FINAL_RESULTS.md), [demonstration steps](FACULTY_DEMO.md), [viva guide](VIVA_TECHNICAL_GUIDE.md) and the [prior-art review](RESEARCH_NOVELTY.md) are separate engineering notes. Local data and generated artifacts below are deliberately absent from Git.
 
 ## What can be verified
@@ -23,7 +30,7 @@ The six academic originals are private. [Faculty results](FINAL_RESULTS.md), [de
 
 ## Reproduction on Windows
 
-The existing .venv, local weights, original validation subset, and the new manifest are required. Use the project root. These offline commands verify the old inventory and rebuild only the new summaries and plots from local records.
+The existing .venv, local weights, original validation subset, and the new manifest are required. Use the project root. Use a separate copy with local measurements for these commands. They rebuild the Phase 5 summaries and plots at their original relative paths.
 
 ```powershell
 $env:PYTHONPATH = 'src'
