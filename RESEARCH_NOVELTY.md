@@ -1,5 +1,24 @@
 # Research overlap and defensible scope
 
+## 17 December 2026 • Phase 5 retention review
+
+The tested contribution is a traceable path from a specific live refusal through bounded retention, camera acknowledgement, availability-aware polling and a separately scored historical revision. It has empirical trade-offs. Object detection, region transmission, video storage, adaptive scheduling, spatial caching and progressive refinement each have substantial precedents.
+
+| Work and evidence examined | Stored information or selection unit | Relationship to the current design |
+| --- | --- | --- |
+| [VSS, SIGMOD, 20–25 June 2021](https://db.cs.washington.edu/projects/visualworld/vss.pdf), DOI 10.1145/3448016.3459242, full-text sections | Video storage manages frequently retrieved regions in useful representations | Strong overlap in caching visual regions. The selection signal here is a specific unresolved live request, with an explicit expiry and acknowledgement. |
+| [Region-based Content Enhancement, NSDI, 28–30 April 2025](https://www.usenix.org/system/files/nsdi25-wang-weijun.pdf), full-text sections | Macroblock-level importance and enhancement of selected image regions | Regional visual processing is established. Our camera retains the original samples before loss of the full image. |
+| [ReMo, ICPADS, December 2025](https://ieeexplore.ieee.org/abstract/document/11323003), author paper below | Regional scheduling under changing load | Adaptive allocation is prior art. Our evaluation favors retaining the FIFO alternative. |
+| [Switchboard, FGCS 186, 108768](https://doi.org/10.1016/j.future.2026.108768), publisher abstract and public excerpts, assigned January 2027 issue | CPU ingest and joint decode/inference for retrospective queries | Direct overlap in lightweight retrospective processing. Future issue assignment is distinguished from online accessibility. |
+| [FluxShard, 7 May 2026](https://arxiv.org/abs/2605.06027), preprint abstract only | Motion-region caching and reuse of model features | Cache granularity is shared. EdgeVision stores native pixels and invokes fresh inference on exact historical rectangles. |
+| [Aperture, 7 December 2026](https://arxiv.org/abs/2612.10795), preprint abstract only | Device recordings and indexes with confidence-guided escalation to pixel evidence | Particularly close on deferred retrieval and spending uplink only when needed. Our trigger is a prior live refusal and our retention is restricted to bounded candidate evidence. |
+| DDS, MacEdge, ZoomPatch, AROIE and EVA-GARE, evidence levels below | Remote requests, motion-guided decisions, optical recapture or regional coding | No broad novelty claim for closed-loop inspection or adaptive quality is justified. Exact cache, skip reporting and history semantics remain unknown wherever evidence is partial. |
+| DIVA and streaming watermarks, detailed below | Stored camera video, progressively refined answers and event-time completeness | Historical refinement and distinguishing late information are established. The specific live-to-history audit trail is a project contribution, with global originality undetermined. |
+
+Searches revisited selective camera-side storage, historical ROI queries, region caches, unprocessed areas, spatial completeness, network refusal reporting and versioned retrospective answers. These searches are not exhaustive. A failed search for identical vocabulary says little about implementations using other terms. Request institutional access to MacEdge, AROIE, EVA-GARE and Switchboard. Check retention messages, per-region reasons, response deadlines, revision semantics and cost accounting in the complete articles. Review full versions and publication status of the two preprints separately. There has been no user study of the map.
+
+## Phase 4 review
+
 Reviewed 16 December 2026. This is a targeted literature review. Full text means relevant paper sections were accessible and inspected. Publisher summaries support only their explicit content. Unknown entries remain open questions.
 
 | Work, publication and evidence | What triggers work | Scheduling or transport | Relevance to inspection and revision |

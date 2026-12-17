@@ -1,5 +1,13 @@
 # EdgeVision
 
+## Phase 5 • Inspection status and historical recovery
+
+Run `.\.venv\Scripts\python.exe scripts\launch.py` from PowerShell at the project root. Choose **Faculty demo** for five clearly labeled synthetic protocol scenarios, or **Live replay** for local YOLO11n. The [faculty guide](FACULTY_DEMO.md), [viva notes](VIVA_TECHNICAL_GUIDE.md), [measured findings](FINAL_RESULTS.md) and [evidence and reproduction index](PROJECT_EVIDENCE.md) cover the current system.
+
+The new experiment used one additional moving-camera sequence. Selective retention enabled more historical matches than managed full frames in both repeats and cost additional traffic and time. Live outputs remained frozen. Preserve all existing reference artifacts. The following Phase 4 analysis commands are archival instructions for a separate reproduction workspace. They would rewrite old derived results on this laptop.
+
+## Accepted project and Phase 4 reference
+
 **Feedback-Driven Selective Image Region Recovery for Bandwidth-Constrained Edge Object Detection**
 
 B.Tech major project · 21CSP401L · 2026–2027

@@ -1,5 +1,16 @@
 # EdgeVision development journal
 
+## 17 December 2026 · Phase 5
+
+GitHub connector returned 404. Direct authenticated GitHub metadata confirmed the private origin. Pushed only phase-4 at c99c0a27a02ac15268e001e504e9e9b829a1bbf1. Verified all four remote refs and started phase-5 from that commit. Protected 175 original JSON files and a wider 236-file inventory, SHA-256 412d2c9a94e3bb3a5c879e0eb1897ce8f92f15be8b65b6146013689d39633763.
+
+- 2accbf7 added the exact region store, post-live exchanges and managed queue. 135 tests passed before guided lessons. Committed the [design](PHASE5_PROTOCOL.md) before fetching the unused MOT17-13 training subset. Validation used only 02 and 10 for scheduler diagnosis.
+- f66af80 recorded the trial collector after validation. The independent snapshot names this commit. Four validation blocks and 24 independent blocks completed. Two budget-limited region jobs stayed pending. Avoid treating repeated frames as additional independent sources. No scheduler tuning followed.
+- 68d8e40 added the console, scripted examples, analysis and pressure checks. Tightened the FIFO watermark validation after collection to reject impossible future indices before pruning. This leaves all valid recorded messages unchanged. The dashboard test first failed because the Streamlit script path was resolved relative to the test. It then caught a variable that shadowed the Events tab. Both issues were fixed. Headless captures initially selected the same scenario repeatedly. Verified six distinct images after selecting the real dropdown options and captured a fresh five-frame CUDA replay.
+- Final verification used 138 deterministic tests in 27.80 s and one CUDA test in 18.11 s. No skips. pip check and all four pin lists passed. Synthetic pressure ran for 120 frames. Additional GPU pressure ran for 96 validation frames with 93 timely and two HTTP 410 errors. Peak camera storage in that replay was one 6,220,800-byte original plus 1,573,260 region bytes. The 24 competing diagnostic probes accounted for 4,031 extra bytes, outside 293,266 historical bytes. Service processes were stopped after verification.
+
+The [faculty findings](FINAL_RESULTS.md) report additional storage, admission-rate and deadline trade-offs. Neither the engineering work nor the new sequence establishes a general advantage. Remain local pending permission.
+
 ## 16 December 2026 · Phase 4
 
 Verified the private origin and reviewed history and exclusions. The approved phase-3 ref on GitHub matched ee0b3e00fc61f5b2474933b4e419229045a6137a after a normal push. Main and phase-2 stayed unchanged. Started local phase-4 from this exact revision.

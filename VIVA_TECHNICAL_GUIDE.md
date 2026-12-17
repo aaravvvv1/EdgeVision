@@ -1,0 +1,21 @@
+# EdgeVision viva guide
+
+**What problem are we solving?** A small JPEG preview saves bandwidth but can hide useful detail. The server can request a sharper region. If time or bytes run out, the system can record exactly where inspection stopped and revisit selected pixels later.
+
+**What runs where?** OpenCV at the camera keeps the current image, makes previews and crops, and calculates motion. FastAPI on loopback receives JPEGs. A single worker runs the frozen YOLO11n model on CUDA. Streamlit displays the results. This laptop emulates two endpoints. There is no WAN, hosted inference or detector training.
+
+**How does the camera find the right pixels?** A camera session, frame number, admission timestamp and ROI identify one region. Convert the normalized request into original half-open bounds, rounding outward. A box from x=10 through x=29 has width 20 and exclusive end 30. Restore a crop detection by adding the original left/top offset. Recheck all keys and rectangle bounds. An unavailable image produces an explicit failure.
+
+**Why two triggers?** A weak box can signal uncertainty. Motion tiles can propose an area even with no box. The 16 × 16 grid uses thumbnail changes after uniform brightness compensation. Camera movement and shadows can trigger wasted work. Stationary misses can escape both triggers.
+
+**Why did FIFO do well?** P rewards uncertainty and divides by estimated cost. Very small low-score boxes often rise to the top. A2 keeps proposal order under the same feasibility checks. Small crops can truncate people. Every extra crop incurs another round trip and inference. See [observations](FINAL_RESULTS.md). No new model was trained.
+
+**How does retention work?** Live version zero closes first. The camera asks for a bounded plan. Up to three eligible padded rectangles are offered. The camera either copies native BGR pixels or confirms existing full-frame availability. Only acknowledged IDs compete for the historical queue. A 100 × 200 crop takes 60,000 raw pixel bytes. Pixel accounting excludes Python overhead. A bounded store refuses additional regions when full.
+
+**Why store raw pixels?** This preserves the original sample and yields the same quality-95 JPEG as extracting it later from the original. The crop includes the original proposal padding. More context can help recognition and costs more memory. No discarded surrounding scene can be recovered.
+
+**How is history kept separate?** A poll occurs between live jobs. The server validates the lease and coordinates before running inference. Historical detections are fused into separately numbered revisions. The live snapshot is checked again. Priority cannot interrupt a GPU operation already running.
+
+**What counts as success?** A surviving crop prediction is a software outcome. A genuine gain needs an annotated pedestrian unmatched in the baseline and matched afterward at IoU ≥ .50. IoU divides intersection area by union area. Precision measures true positives among predictions. Recall measures true positives among labeled objects. F1 balances both. AP integrates ranked detection quality. A missed live deadline scores as no live detections.
+
+**What is defensible?** We measured how a refusal map, exact retained pixels and separate history behave together under explicit resource limits. Region retention improved historical coverage on one extra video and increased traffic. We have no evidence for general superiority, user comprehension, safety, hard real-time behavior or worldwide novelty.

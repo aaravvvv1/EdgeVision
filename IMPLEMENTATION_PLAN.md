@@ -1,6 +1,6 @@
 # EdgeVision implementation plan
 
-The dates follow the briefing's tentative academic schedule. Phase 3 was accepted and pushed separately. Phase 4 has a completed local evaluation and awaits review. Phase 5 has not started.
+The dates follow the briefing's tentative academic schedule. Phase 4 was accepted and pushed separately at c99c0a2. Phase 5 was executed locally on 17 December 2026. External publication and the manuscript remain outside the current authorization.
 
 ## Phase 0 · 16 December 2026 · Workspace and design
 
@@ -96,6 +96,12 @@ Start with one validation profile, then expand across 0.5, 1, 2 and 5 Mbps uplin
 **Acceptance** — Each run has a reproducible manifest, event log and per-frame results. Recompute the architecture metrics from saved logs. Report excluded profiles, stationary misses, false triggers, bandwidth break-even and deadline failures even when recovery performs poorly.
 
 ## Phase 5 · April–May 2027 · Validation and viva
+
+**Completed locally under revised scope.** Protected Phase 4 evidence and diagnosed scheduler choices on validation sources. Added a bounded post-live retention exchange, managed full-frame comparison, queue cleanup, a guided console and tests. Locked the design before using a new training source. Ran 288 trial transactions on MOT17-13, two repetitions on identical frames. Preserved missed deadlines and historical costs. Added [faculty findings](FINAL_RESULTS.md), [demo](FACULTY_DEMO.md), [technical guide](VIVA_TECHNICAL_GUIDE.md) and [evidence](PROJECT_EVIDENCE.md).
+
+The current request supersedes the original manuscript and clean-environment tasks below. All checks used the existing isolated interpreter. No formal originals or manuscript were changed. Next gates are supervisor review, separate authorization to publish phase-5 and explicit instructions for academic updates.
+
+### Original planning targets
 
 Repeat paired runs and report variability by sequence and run. Avoid treating neighboring frames as independent trials. Audit test isolation and trace every table to measured artifacts. Reproduce a run from a fresh local environment. Prepare the IEEE-format draft, limitations, demo and viva notes. Confirm template and dates before submission.
 
