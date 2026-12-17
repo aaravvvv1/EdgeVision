@@ -69,3 +69,25 @@ def test_offline_dashboard_disables_replay(monkeypatch, tmp_path):
         assert not app.exception
         assert any("unavailable" in warning.value for warning in app.warning)
         assert next(button for button in app.button if button.label == "Start").disabled
+
+
+def test_history_timeout_has_specific_revision(monkeypatch, frames, frame):
+    original = scenarios.Scripted.predict
+
+    def timeout_on_crop(detector, image, source):
+        if source == "r0":
+            raise TimeoutError
+        return original(detector, image, source)
+
+    monkeypatch.setattr(scenarios.Scripted, "predict", timeout_on_crop)
+    with scenarios.fixture_server() as port:
+        camera = Client(port, deliver=True)
+        camera.policy = Policy(deferred=True, budget=2200)
+        report, _ = camera.run(frames[frame], "P")
+        revision = camera.history.poll()
+        assert revision["status"] == "expired"
+        assert revision["detail"] == "historical inference timed out"
+        assert revision["revision"] == 1 and not revision["detections"]
+        url = f"{camera.base}/results/{camera.sequence.camera_id}/0"
+        assert camera.http.get(url, timeout=3).json() == report["result"]
+        camera.http.close()

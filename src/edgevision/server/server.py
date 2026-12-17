@@ -341,6 +341,8 @@ def create_app(detector, cfg, worker=None):
             try:
                 boxes, _ = await predict(image, crop.roi_id, job.expires)
                 mapped = restore(boxes, crop.encoded_size, job.tx.frame.original_size, crop.rect)
+            except TimeoutError:
+                return archive.finish(job, "expired", "historical inference timed out")
             except Exception:
                 return archive.finish(job, "error", "processing failed")
             if perf_counter_ns() >= job.expires:
