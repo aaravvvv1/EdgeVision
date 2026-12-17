@@ -4,7 +4,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from time import perf_counter_ns
 
-from ..common.contracts import CropRequest, FrameResponse, Identifier, Message
+from ..common.contracts import CropRequest, FrameResponse, Identifier, Message, Count
 from ..common.network import Profile
 from .fusion import combine
 
@@ -12,6 +12,7 @@ from .fusion import combine
 class Poll(Message):
     camera_id: Identifier
     link: Profile
+    oldest: Count | None = None
 
 
 @dataclass
@@ -51,7 +52,18 @@ class Archive:
                         expires_ns=job.expires, attempts=job.attempts, detections=final,
                         crop_boxes=boxes)
         tx.history.append(revision)
+        if hasattr(tx,"retention_status"):
+            tx.retention_status[roi] = status
         return revision
+
+    def prune(self, camera_id, oldest):
+        """A FIFO cache cannot serve frames before its oldest surviving ID."""
+        if oldest is None:
+            return
+        for job in list(self.jobs.values()):
+            if (job.key[0]==camera_id and job.key[1]<oldest and not job.processing
+                    and getattr(job.tx,"retention",None)=="full"):
+                self.finish(job,"expired","frame evicted")
 
     def expire(self):
         for job in list(self.jobs.values()):
@@ -67,6 +79,8 @@ class Archive:
         if not tx.frame.policy or not tx.frame.policy.deferred or tx.archived:
             return
         tx.archived = True
+        if getattr(tx,"retention",None):
+            return  # only a subsequent availability ACK admits managed work
         for row in sorted(tx.regions.values(), key=lambda r: -r["priority"]):
             if row["state"] not in ("expired", "deadline_skipped", "budget_skipped"):
                 continue
@@ -78,11 +92,20 @@ class Archive:
 
     def poll(self, query, busy=False):
         self.expire()
+        self.prune(query.camera_id,query.oldest)
         jobs = [j for j in self.jobs.values() if j.key[0] == query.camera_id]
         reply = dict(pending=len(jobs), status="live priority" if busy else "idle")
         if busy:
             return reply
-        for j in sorted(jobs, key=lambda job: -job.row["priority"]):
+        def order(job):
+            if getattr(job.tx,"retention",None):
+                return (0,job.row["reason"]=="motion_without_detection",
+                        job.expires,int(job.row["roi_id"][1:]))
+            return (1,-job.row["priority"])
+        for j in sorted(jobs, key=order):
+            if j.processing:
+                reply["status"] = "leased"
+                continue
             if self.clock() < j.lease_until:
                 reply["status"] = "leased"
                 continue

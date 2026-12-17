@@ -83,6 +83,8 @@ class Client:
                 event.update(roi_id=message.roi_id, status_sent=message.status)
             events.append(event)
             if message:
+                if path=="/frames" and policy.deferred and self.history.mode:
+                    headers["X-Retain"] = self.history.mode
                 if self.deliver:
                     headers["X-Deliver-Decision"] = "1"
                 event["before_upload_ns"] = perf_counter_ns()
@@ -157,6 +159,8 @@ class Client:
             report["inspection"] = records(report)
         report["with_inspection"] = sum(e.get("up", 0) + e.get("down", 0) for e in events)
         report["bytes_complete"] = all("status" in e for e in events)
+        if policy.deferred and self.history.mode and result.get("complete"):
+            report["retention"] = self.history.retain(frame,result)
         return report, pixels
 
 

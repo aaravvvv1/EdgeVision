@@ -19,6 +19,8 @@ from ..common.live import LiveFrame, Settings
 from ..common.multipart import MAX_METADATA_BYTES, decode_body, validate_crop_upload
 from .detector import Scripted, Yolo
 from .deferred import Archive, Poll
+from .retention import offer, acknowledge
+from ..common.retention import Inquiry, Availability
 from .fusion import restore
 from .ledger import ENVELOPE, Transaction
 
@@ -159,6 +161,10 @@ def create_app(detector, cfg, worker=None):
                 effective = cfg.model_copy(update={"deadline_ms": frame.policy.deadline_ms,
                                                    "budget": frame.policy.budget})
             tx = Transaction(frame, effective, digest, start)
+            tx.retention = request.headers.get("X-Retain")
+            if tx.retention and (tx.retention not in ("full","region") or
+                                 not frame.policy or not frame.policy.deferred):
+                raise HTTPException(422,"invalid retention mode")
             tx.deliver = request.headers.get("X-Deliver-Decision") == "1"
             tx.archive = archive
             if frame.admitted_ns <= request.state.sent <= start:
@@ -275,6 +281,24 @@ def create_app(detector, cfg, worker=None):
     def live_pending():
         return bool(running) or lock.locked() or any(tx.closed is None for tx in records.values())
 
+    @app.post("/deferred/retain")
+    @app.post("/deferred/availability")
+    async def retain(request: Request):
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data)+len(chunk)>2048:
+                raise HTTPException(413,"control message too large")
+            data.extend(chunk)
+        ask = request.url.path.endswith("/retain")
+        try:
+            msg = (Inquiry if ask else Availability).model_validate_json(bytes(data))
+            tx = records.get((msg.camera_id,msg.frame_id))
+            if not tx:
+                raise HTTPException(404,"unknown frame")
+            return (offer if ask else acknowledge)(archive,tx,msg)
+        except ValueError as exc:
+            raise HTTPException(422,"invalid, duplicate or expired retention message") from exc
+
     @app.post("/deferred/poll")
     async def poll(request: Request):
         body = bytearray()
@@ -294,7 +318,7 @@ def create_app(detector, cfg, worker=None):
         archive.expire()
         key = crop.camera_id, crop.frame_id, crop.admitted_ns, crop.roi_id
         job = archive.jobs.get(key)
-        if not job or not job.grant or job.lease_until <= perf_counter_ns():
+        if not job or job.processing or not job.grant or job.lease_until <= perf_counter_ns():
             return {"status": "duplicate or expired"}
         if live_pending():
             job.lease_until = perf_counter_ns()
@@ -323,7 +347,8 @@ def create_app(detector, cfg, worker=None):
         tx = records.get((camera_id, frame_id))
         if tx is None:
             raise HTTPException(404, "unknown history")
-        return {"revisions": tx.history, "pending": [j.row["roi_id"]
+        return {"revisions": tx.history, "availability": getattr(tx,"retention_status",{}),
+                "pending": [j.row["roi_id"]
                 for j in archive.jobs.values() if j.tx is tx]}
 
     return app
