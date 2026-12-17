@@ -1,5 +1,6 @@
 """Faculty console. No source imagery is sent to the detector outside the protocol."""
 
+from heapq import nlargest
 from pathlib import Path
 import json
 import sys
@@ -7,9 +8,10 @@ import sys
 import requests
 import streamlit as st
 
+from edgevision import __version__
 from edgevision.common.live import VARIANTS, Policy
 from edgevision.common.network import Profile
-from edgevision.dashboard.session import Session
+from edgevision.dashboard.session import PORT, Session
 from edgevision.dashboard.inspection import faculty, legend, describe as region_details, state as region_state, KEY
 
 
@@ -38,7 +40,14 @@ if mode=="Faculty demo":
     faculty()
     st.stop()
 try:
-    health = requests.get("http://127.0.0.1:8000/health", timeout=1).json()
+    health = None
+    with requests.Session() as probe:
+        probe.trust_env = False
+        response = probe.get(f"http://127.0.0.1:{PORT}/health", timeout=1, allow_redirects=False)
+        response.raise_for_status()
+        health = response.json()
+        if not isinstance(health, dict) or not isinstance(health.get("detector"), dict):
+            health = None
 except requests.RequestException:
     health = None
 
@@ -48,9 +57,8 @@ def load(path):
 
 
 def saved():
-    files = sorted(Path("runs").glob("cam-*/*/summary.json"),
-                   key=lambda p: p.stat().st_mtime, reverse=True)
-    return [p.parent for p in files if (p.parent/"comparison.png").exists()][:160]
+    files = Path("runs").glob("cam-*/*/summary.json")
+    return [p.parent for p in nlargest(160, files, key=lambda p: p.stat().st_mtime_ns)]
 
 
 def describe(path):
@@ -61,7 +69,11 @@ with st.sidebar:
     st.subheader("Replay controls")
     bus = Path(sys.prefix)/"Lib/site-packages/ultralytics/assets/bus.jpg"
     files = [p for p in Path("data/raw").glob("*") if p.suffix.lower() in
-             (".mp4",".avi",".mkv",".mov",".jpg",".png",".jpeg",".webp",".bmp")] + [bus]
+             (".mp4",".avi",".mkv",".mov",".jpg",".png",".jpeg",".webp",".bmp") and p.is_file()]
+    if bus.is_file():
+        files.append(bus)
+    if not files:
+        st.warning("Add an authorized image or video to data/raw and refresh.")
     source = st.selectbox("Local source",files,format_func=lambda p:p.name,disabled=playing)
     variant = st.selectbox("Recovery configuration", VARIANTS, index=3)
     stride = st.number_input("Sample every N frames", 1, 120, 15, disabled=playing)
@@ -93,15 +105,15 @@ with st.sidebar:
 
 status = ("Paused" if session.pause.is_set() else "Playing") if playing else (session.state if session else "Ready")
 detector = health["detector"] if health else {}
-st.markdown(f"""<div class="banner"><span>EDGEVISION   /   LOCAL RESEARCH LAB</span>
+st.markdown(f"""<div class="banner"><span>EDGEVISION   v{__version__}   /   LOCAL RESEARCH LAB</span>
 <br><b>Selective region recovery</b>
 <p>Inspect uncertain detections and unexplained motion under a controlled link budget.</p>
 <p>Camera · {status} &nbsp; / &nbsp; Server · {'Online' if health else 'Offline'} &nbsp; / &nbsp;
-{detector.get('model','No model')} · {detector.get('tensor_device',detector.get('device','Unavailable'))}</p></div>""",
+{detector.get('model','No model')} · {detector.get('device','GPU unavailable')} · {detector.get('tensor_device','')}</p></div>""",
             unsafe_allow_html=True)
 a,b,c,d,e = st.columns([1,1,1,1,2])
-start = a.button("Start", type="primary", disabled=playing or not health, width="stretch")
-again = d.button("Replay", disabled=playing or not health, width="stretch")
+start = a.button("Start", type="primary", disabled=playing or not health or source is None, width="stretch")
+again = d.button("Replay", disabled=playing or not health or source is None, width="stretch")
 if start or again:
     state.session = Session(source, options)
     st.rerun()
@@ -113,13 +125,16 @@ if c.button("Stop",disabled=not playing,width="stretch"):
     session.stop.set()
     st.rerun()
 e.caption(f"Next · {variant}   /   {up:g} ↑   {down:g} ↓ Mbps   /   {rtt} ms")
+if not health:
+    st.warning("Detection server unavailable. Check the launcher, then refresh this page.")
 if session and session.error:
     st.error(session.error)
-if "saved" not in state or st.sidebar.button("Refresh saved evidence"):
+if st.sidebar.button("Refresh saved evidence") or "saved" not in state:
     state.saved = saved()
 paths = state.saved
 if session and session.paths:
-    paths = list(reversed(list(session.paths))) + [p for p in paths if p not in session.paths]
+    current = list(session.paths.copy())
+    paths = current[::-1] + [p for p in paths if p not in current]
 if not paths and not playing:
     st.info("Start an authorized replay to collect the first measurements.")
     st.stop()
@@ -149,7 +164,11 @@ def panel():
         st.info("Waiting for the first completed transaction…")
         return
     path = session.paths[-1] if playing else selected
-    data = load(path/"summary.json")
+    try:
+        data = load(path/"summary.json")
+    except (OSError, ValueError):
+        st.warning("This saved record is unreadable. Refresh saved evidence and choose another frame.")
+        return
     f = data["frame"]
     res = data.get("result",{})
     policy = f.get("policy") or {}
@@ -158,25 +177,31 @@ def panel():
     st.caption(f"{label} · {f['variant']} · frame {f['frame_id']} · source {f['source_timestamp_ms']} ms"
                f"   |   {net.get('up_mbps',0)} ↑  {net.get('down_mbps',0)} ↓ Mbps · {net.get('rtt_ms',0)} ms RTT"
                f"   |   {policy.get('budget','—')} B · {policy.get('deadline_ms','—')} ms deadline")
+    if data.get("inspection_error"):
+        st.warning("Server result could not be confirmed. Check Events or the saved summary.")
     if data.get("error"):
         st.warning(data["error"])
-    if not res:
+    if not res or not res.get("complete"):
         st.warning("No final result. This frame remains unassessed.")
+        st.caption(f'Known live POST bodies · {data["total"]:,} B · attempted time {data["transaction_ns"]/1e6:.1f} ms')
         st.json(data)
         return
+    same_session = bool(session and session.client and session.client.sequence.camera_id == f["camera_id"])
     metrics = res.get("inspection",{})
     m = st.columns(4)
     m[0].metric("Live bodies",f"{data['total']:,} B")
     m[1].metric("End to end",f"{data['transaction_ns']/1e6:.1f} ms")
     m[2].metric("Inspected / candidates",f"{metrics.get('inspected','—')} / {len(res['regions'])}")
     m[3].metric("Client deadline","Met" if data.get("client_timely") else
-                ("Missed" if "delivered" in data or data.get("error") else "Unverified"))
+                ("Late" if data["transaction_ns"] > policy.get("deadline_ms", 60000)*1e6 else
+                 "Undelivered" if data.get("error") or "delivered" in data else "Unverified"))
     view, images, details, history, compare, log = st.tabs(
         ["Inspection","Camera & crops","Link timing","History","Baselines","Events"])
     with view:
         left,right = st.columns(2)
-        show_pair(left,right,[("preview.jpg","Server input · JPEG"),("inspection.png","Inspection status · camera overlay")],path)
-        st.caption("Only candidate regions are assessed. Unassessed space may contain missed objects.")
+        preview_label = "Server input · full JPEG" if f["variant"] == "B0" else "Server input · compressed preview"
+        show_pair(left,right,[("preview.jpg",preview_label),("inspection.png","Inspection status · camera overlay")],path)
+        st.caption("Accepted predictions can be wrong. Unassessed space may contain missed objects and implies no safety guarantee.")
         legend()
         if res["regions"]:
             roi = st.selectbox("Inspect a region",res["regions"],
@@ -185,8 +210,6 @@ def panel():
             control_record = data.get("retention",{})
             if control_record:
                 st.caption(f'Retention control · {control_record["bytes"]:,} B · {len(control_record["queued"])} queued at acknowledgement')
-                same_session = (session and session.client and
-                                session.client.sequence.camera_id==f["camera_id"])
                 if same_session and not playing and st.button("Check current historical status"):
                     try:
                         client = session.client
@@ -203,38 +226,46 @@ def panel():
         show_pair(*st.columns(2),[("original.png","Camera only · original"),("motion.png","Camera · temporal evidence")],path)
         if (path/"comparison.png").exists():
             st.image(str(path/"comparison.png"),width="stretch")
+        st.caption(f'Initial detections · {len(res["initial"])} before thresholding   /   '
+                   f'Final live detections · {len(res["detections"])} at server closure. '
+                   'Only timely client deliveries count in evaluation.')
         for roi in res["requests"]:
             name = roi["roi_id"]
-            show_pair(*st.columns(2),[(name+".jpg",name+" · uploaded"),(name+"-detections.png","Crop predictions")],path)
+            sent = any(e.get("roi_id") == name and e.get("up") and e.get("jpeg") for e in data["events"])
+            label = "high-quality JPEG sent" if sent else "no confirmed JPEG transfer"
+            show_pair(*st.columns(2),[(name+".jpg",name+" · "+label),(name+"-detections.png","Crop predictions")],path)
     posts = [x for x in data["events"] if x["path"] in ("/frames","/crops")]
     with details:
         a,b,c = st.columns(3)
         a.metric("Uplink",f"{data['uplink']:,} B")
         b.metric("Downlink",f"{data['downlink']:,} B")
-        c.metric("Deferred · session",f"{session.client.history.budget.total if session and session.client else 0:,} B")
-        st.dataframe([dict(endpoint=x["path"],jpeg_B=x["jpeg"],metadata_B=x["metadata"],
-                          localhost_ms=x.get("http_ns",0)/1e6,server_ms=x.get("server_ns",0)/1e6,
+        c.metric("Deferred · session",f"{session.client.history.budget.total:,} B" if same_session else "—")
+        st.caption("Measured HTTP and server times overlap. Emulated delay is added separately. Missing times indicate no confirmed response.")
+        st.dataframe([dict(endpoint=x["path"],jpeg_B=x.get("jpeg"),metadata_B=x.get("metadata"),
+                          localhost_ms=x["http_ns"]/1e6 if "http_ns" in x else None,
+                          server_ms=x["server_ns"]/1e6 if "server_ns" in x else None,
                           emulated_ms=x.get("up_wait_ms",0)+x.get("down_wait_ms",0)) for x in posts])
         st.write("Server stages (ms)",{k:round(v/1e6,3) for k,v in res["timings_ns"].items()})
         st.caption(f"Motion {data.get('motion_ns',0)/1e6:.2f} ms · grid {data.get('motion_grid_bytes',0)} B. HTTP includes server time. Emulation excludes packet overhead.")
     with history:
         st.markdown("#### Historical revisions only")
         st.caption("Finish or stop live replay before polling. Restore the link and poll using the same camera session.")
-        if st.button("Poll historical queue",disabled=playing or not session or not deferred):
+        if st.button("Poll historical queue",disabled=playing or not same_session or not session.deferred or not health):
             try:
                 session.recover()
             except Exception as exc:
                 st.error(str(exc))
-        if session and session.history:
+        if same_session and session.history:
             st.write("Latest poll",session.history[-1]["status"],"·",session.history[-1]["bytes"],"bytes")
-        archives = sorted(path.parent.glob("history-*.json")) + list(path.parent.glob("expiry.json"))
+        archives = sorted([*path.parent.glob("history-*.json"), *path.parent.glob("expiry.json")],
+                          key=lambda p: p.stat().st_mtime_ns)
         control = sum(load(p).get("retention",{}).get("bytes",0) for p in path.parent.glob("*/summary.json"))
         st.caption(f"Captured historical communication · {control+sum(load(p).get('bytes',0) for p in archives):,} B including {control:,} B retention control")
         if archives:
             choice = st.selectbox("Historical event",archives,format_func=lambda p:p.name,index=len(archives)-1)
             revision = load(choice)
             old = next(path.parent.glob(str(revision.get("frame_id"))+"-*/original.png"),None)
-            if old:
+            if old and "revision" in revision:
                 prior = load(old.parent/"summary.json")
                 first, second = st.columns([1,2])
                 first.image(str(old),width="stretch",caption="Historical camera frame")
@@ -242,6 +273,7 @@ def panel():
                 second.write("Live outcome",revision.get("original_state"),"· ROI",revision.get("roi_id"))
                 second.write("Original time (ms)",prior["frame"]["source_timestamp_ms"])
                 second.caption("This revision cannot change the original live decision.")
+                second.write("Historical detections", revision.get("detections", []))
             st.json(revision)
         else:
             st.info("No saved historical polls for this camera.")
@@ -250,7 +282,7 @@ def panel():
         rows = []
         for other in path.parent.glob("*/summary.json"):
             record = load(other)
-            if record.get("source_pixels_sha256") == data.get("source_pixels_sha256"):
+            if data.get("source_pixels_sha256") and record.get("source_pixels_sha256") == data["source_pixels_sha256"]:
                 rows.append(dict(mode=record["frame"]["variant"],live_B=record["total"],
                                  latency_ms=round(record["transaction_ns"]/1e6,2),
                                  requests=len(record.get("result",{}).get("requests",[]))))

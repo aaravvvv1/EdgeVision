@@ -50,6 +50,20 @@ class Traffic:
         await self.app(scope, counted_receive, counted_send)
 
 
+async def read_control(request, limit):
+    """Small control bodies need the same finite read window as image uploads."""
+    body = bytearray()
+    try:
+        async with asyncio.timeout(10):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > limit:
+                    raise HTTPException(413, "control message too large")
+                body.extend(chunk)
+    except TimeoutError as exc:
+        raise HTTPException(408, "control message timed out") from exc
+    return bytes(body)
+
+
 async def read_upload(request, schema):
     content_type = request.headers.get("content-type", "")
     if not content_type.startswith("multipart/form-data;"):
@@ -284,11 +298,7 @@ def create_app(detector, cfg, worker=None):
     @app.post("/deferred/retain")
     @app.post("/deferred/availability")
     async def retain(request: Request):
-        data = bytearray()
-        async for chunk in request.stream():
-            if len(data)+len(chunk)>2048:
-                raise HTTPException(413,"control message too large")
-            data.extend(chunk)
+        data = await read_control(request, 2048)
         ask = request.url.path.endswith("/retain")
         try:
             msg = (Inquiry if ask else Availability).model_validate_json(bytes(data))
@@ -301,11 +311,7 @@ def create_app(detector, cfg, worker=None):
 
     @app.post("/deferred/poll")
     async def poll(request: Request):
-        body = bytearray()
-        async for chunk in request.stream():
-            if len(body)+len(chunk) > 1024:
-                raise HTTPException(413, "poll too large")
-            body.extend(chunk)
+        body = await read_control(request, 1024)
         try:
             query = Poll.model_validate_json(bytes(body))
         except ValueError as exc:

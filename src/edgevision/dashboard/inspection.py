@@ -61,8 +61,9 @@ def describe(t, row, polls=()):
     else:
         history = "No acknowledged job"
     st.markdown(f"**{roi} · {title}**  —  {row.get('detail') or KEY[state(row)][2]}")
+    charge = f"{row['crop_exchange_bytes']:,} B" if "crop_exchange_bytes" in row else "unrecorded"
     st.caption(f"Original pixels {row['rect']} · Trigger {row['reason'].replace('_',' ')} · "
-               f"Live crop exchange {row['crop_exchange_bytes']:,} B")
+               f"Live crop exchange {charge}")
     st.write(history)
     with st.expander("Communication history for "+roi):
         st.json(dict(live=row,frame_retention=log,historical=events),expanded=False)
@@ -145,6 +146,20 @@ def faculty():
                    "Version 0 was checked again after polling and stayed unchanged.")
     else:
         st.caption(live_state[2]+" The outline marks a candidate. Teal inner outlines are model predictions.")
+    if choice == "A":
+        columns = st.columns(3)
+        columns[0].image(card, caption="Camera original · 800 × 480", width="stretch")
+        for col, name, label in zip(columns[1:], ("preview", "r0"),
+                                    ("Received preview", "Requested high-quality crop")):
+            path = FOLDER / f'{t["frame"]["camera_id"]}-{name}.jpg'
+            if path.is_file():
+                col.image(str(path), caption=f"{label} · {path.stat().st_size:,} B", width="stretch")
+    if historical and log.get("plan"):
+        sent = sum(e.get("up", 0) for e in record["poll"]["events"] if e["path"] == "/deferred/crops")
+        st.caption(f'Server retention instruction · frame 0 / r0 · {row["rect"]} · '
+                   f'camera ACK {log["queued"]} · historical crop POST {sent:,} B')
+    st.caption(f'{len(result["regions"])} candidate · {len(result["requests"])} selected live · '
+               f'{result["inspection"]["unresolved"]} unresolved live. Scripted detections can be wrong.')
     legend()
     with st.expander("Inspect the region and recorded messages"):
         describe(t,row,[record["poll"]])

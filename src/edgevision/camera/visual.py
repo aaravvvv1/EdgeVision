@@ -22,7 +22,7 @@ def picture(path, bounds, boxes, accept, origin=(0, 0), regions=(), canvas=(420,
     with Image.open(path) as image:
         width, height = canvas
         scale = min(width / image.width, height / image.height)
-        size = round(scale * image.width), round(scale * image.height)
+        size = max(1, round(scale * image.width)), max(1, round(scale * image.height))
         panel = Image.new("RGB", canvas, "#dce6ed")
         pad = ((width - size[0]) // 2, (height - size[1]) // 2)
         panel.paste(image.resize(size, Image.Resampling.LANCZOS), pad)

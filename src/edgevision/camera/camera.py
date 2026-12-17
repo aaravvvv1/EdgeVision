@@ -33,10 +33,14 @@ class Client:
         self.base = f"http://127.0.0.1:{port}"
         self.http = requests.Session()
         self.http.trust_env = False
-        health = self.http.get(self.base + "/health", timeout=5, allow_redirects=False)
-        health.raise_for_status()
-        self.info = health.json()
-        self.cfg = Settings(**self.info["settings"])
+        try:
+            health = self.http.get(self.base + "/health", timeout=5, allow_redirects=False)
+            health.raise_for_status()
+            self.info = health.json()
+            self.cfg = Settings(**self.info["settings"])
+        except (requests.RequestException, KeyError, TypeError, ValueError):
+            self.http.close()
+            raise
         self.policy = Policy(deadline_ms=self.cfg.deadline_ms, budget=self.cfg.budget,
                              communication_ms=self.cfg.deadline_ms, processing_ms=self.cfg.deadline_ms)
         self.link = Link()
@@ -149,6 +153,11 @@ class Client:
                     break
                 sleep(.1)
         result = report.get("result", {})
+        if result and any(result.get(field) != getattr(frame, field)
+                          for field in ("camera_id", "frame_id", "admitted_ns")):
+            report["inspection_error"] = "mismatched diagnostic frame"
+            report.pop("result")
+            result = {}
         report["server_timely"] = bool(result.get("on_time"))
         report["client_timely"] = bool(
             self.deliver and "error" not in report and report["server_timely"]
@@ -170,8 +179,11 @@ def save_run(image, report, pixels):
     report["source_pixels_sha256"] = sha256(image.tobytes()).hexdigest()
     folder = Path("runs") / meta["camera_id"] / f"{meta['frame_id']}-{meta['variant']}"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf8")
-    cv2.imwrite(str(folder / "original.png"), image)
+    # Publish a complete summary atomically so the dashboard cannot read partial JSON.
+    summary = folder / "summary.tmp"
+    summary.write_text(json.dumps(report, indent=2), encoding="utf8")
+    if not cv2.imwrite(str(folder / "original.png"), image):
+        raise OSError("Could not save original image. Check free disk space.")
     for name, data in pixels.items():
         (folder / f"{name}.jpg").write_bytes(data)
     if "inspection" in report:
@@ -180,6 +192,7 @@ def save_run(image, report, pixels):
         overlay(original, report, motion=True).save(folder / "motion.png")
     if report.get("result", {}).get("complete") and report["bytes_complete"]:
         render(folder, report)
+    summary.replace(folder / "summary.json")
     return folder
 
 

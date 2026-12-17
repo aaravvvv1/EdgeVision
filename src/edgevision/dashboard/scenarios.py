@@ -25,7 +25,7 @@ LESSONS = {
     "D":"Keep a region after eviction",
     "E":"Let retained pixels expire",
 }
-FOLDER = Path("runs/phase5/faculty")
+FOLDER = Path("runs/phase6/faculty")
 
 
 def scene():
@@ -76,7 +76,7 @@ def run(lesson,port):
     c.policy = Policy(deferred=historical,budget=20000 if lesson=="B" else 600000,
                       deadline_ms=1000,communication_ms=1000,processing_ms=1000)
     image = scene()
-    t,_ = c.run(image,"P")
+    t,pixels = c.run(image,"P")
     if not t["client_timely"]:
         raise RuntimeError(t.get("error","live deadline missed, try again"))
     result = t["result"]
@@ -103,6 +103,10 @@ def run(lesson,port):
                   original_available=(c.sequence.camera_id,0) in c.cache.entries,
                   immutable=result==after,historical_bytes=c.history.budget.total)
     FOLDER.mkdir(parents=True,exist_ok=True)
+    # Keep the exact encoded examples next to this scripted record for review.
+    if lesson == "A":
+        for name, data in pixels.items():
+            (FOLDER / f"{c.sequence.camera_id}-{name}.jpg").write_bytes(data)
     write(FOLDER/f"{lesson}-{time.time_ns()}.json",record)
     return record
 
