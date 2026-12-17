@@ -9,10 +9,12 @@ def offer(archive, tx, inquiry):
     tx.frame.require_same_frame(inquiry)
     if not tx.closed or not getattr(tx,"retention",None) or not tx.frame.policy.deferred:
         raise ValueError("no closed retention-enabled frame")
-    archive.expire()
-    archive.prune(inquiry.camera_id,inquiry.oldest)
+    if inquiry.oldest>inquiry.frame_id+1:
+        raise ValueError("invalid FIFO watermark")
     if hasattr(tx,"offer"):
         raise ValueError("duplicate retention query")
+    archive.expire()
+    archive.prune(inquiry.camera_id,inquiry.oldest)
     expires = tx.closed + archive.lifetime_ms*1_000_000
     if expires <= archive.clock():
         raise ValueError("late retention query")

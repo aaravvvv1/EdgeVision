@@ -10,6 +10,7 @@ import streamlit as st
 from edgevision.common.live import VARIANTS, Policy
 from edgevision.common.network import Profile
 from edgevision.dashboard.session import Session
+from edgevision.dashboard.inspection import faculty, legend, describe as region_details, state as region_state, KEY
 
 
 st.set_page_config(page_title="EdgeVision · Inspection lab", layout="wide", page_icon="◉")
@@ -31,6 +32,11 @@ st.markdown("""<style>
 state = st.session_state
 session = state.get("session")
 playing = bool(session and session.worker.is_alive())
+mode = st.segmented_control("Workspace",["Live replay","Faculty demo"],default="Live replay",
+                            disabled=playing,label_visibility="collapsed")
+if mode=="Faculty demo":
+    faculty()
+    st.stop()
 try:
     health = requests.get("http://127.0.0.1:8000/health", timeout=1).json()
 except requests.RequestException:
@@ -73,8 +79,11 @@ with st.sidebar:
         quality = st.slider("JPEG quality",10,95,45)
         jitter = st.slider("Jitter · ms",0,100,0)
     mapping = st.toggle("Inspection overlay", True)
-    deferred = st.toggle("Defer unresolved regions", False)
-    options = dict(variant=variant, side=side, quality=quality, stride=stride,
+    deferred = st.toggle("Defer unresolved regions", False,disabled=playing)
+    retention = st.selectbox("Historical storage",["region","full","legacy"],disabled=playing or not deferred,
+                             format_func=lambda x:{"region":"Retain regions","full":"Managed full frames",
+                                                   "legacy":"Phase 4 full frames"}[x])
+    options = dict(variant=variant, side=side, quality=quality, stride=stride,retention=retention,
                    network=Profile(up_mbps=up,down_mbps=down,rtt_ms=rtt,jitter_ms=jitter),
                    policy=Policy(deadline_ms=deadline, communication_ms=deadline,
                                  processing_ms=deadline,budget=budget,mapping=mapping,deferred=deferred))
@@ -149,8 +158,10 @@ def panel():
     st.caption(f"{label} · {f['variant']} · frame {f['frame_id']} · source {f['source_timestamp_ms']} ms"
                f"   |   {net.get('up_mbps',0)} ↑  {net.get('down_mbps',0)} ↓ Mbps · {net.get('rtt_ms',0)} ms RTT"
                f"   |   {policy.get('budget','—')} B · {policy.get('deadline_ms','—')} ms deadline")
-    if data.get("error") or not res:
-        st.warning(data.get("error","No final result"))
+    if data.get("error"):
+        st.warning(data["error"])
+    if not res:
+        st.warning("No final result. This frame remains unassessed.")
         st.json(data)
         return
     metrics = res.get("inspection",{})
@@ -158,14 +169,34 @@ def panel():
     m[0].metric("Live bodies",f"{data['total']:,} B")
     m[1].metric("End to end",f"{data['transaction_ns']/1e6:.1f} ms")
     m[2].metric("Inspected / candidates",f"{metrics.get('inspected','—')} / {len(res['regions'])}")
-    m[3].metric("Live deadline","Met" if res["on_time"] else "Missed")
+    m[3].metric("Client deadline","Met" if data.get("client_timely") else
+                ("Missed" if "delivered" in data or data.get("error") else "Unverified"))
     view, images, details, history, compare, log = st.tabs(
         ["Inspection","Camera & crops","Link timing","History","Baselines","Events"])
     with view:
         left,right = st.columns(2)
         show_pair(left,right,[("preview.jpg","Server input · JPEG"),("inspection.png","Inspection status · camera overlay")],path)
         st.caption("Only candidate regions are assessed. Unassessed space may contain missed objects.")
+        legend()
         if res["regions"]:
+            roi = st.selectbox("Inspect a region",res["regions"],
+                   format_func=lambda r:r["roi_id"]+" · "+KEY[region_state(r)][1])
+            region_details(data,roi,[load(p) for p in path.parent.glob("history-*.json")])
+            control_record = data.get("retention",{})
+            if control_record:
+                st.caption(f'Retention control · {control_record["bytes"]:,} B · {len(control_record["queued"])} queued at acknowledgement')
+                same_session = (session and session.client and
+                                session.client.sequence.camera_id==f["camera_id"])
+                if same_session and not playing and st.button("Check current historical status"):
+                    try:
+                        client = session.client
+                        url = client.base+f'/history/{f["camera_id"]}/{f["frame_id"]}'
+                        response = client.http.get(url,timeout=3,allow_redirects=False)
+                        response.raise_for_status()
+                        current = response.json()["availability"].get(roi["roi_id"],"not selected")
+                        st.info(f'{roi["roi_id"]} · {current} · {len(response.content):,} diagnostic bytes')
+                    except requests.RequestException:
+                        st.warning("This historical record is unavailable or has left the server cache.")
             st.dataframe([{k:r.get(k) for k in ("roi_id","reason","state","priority","estimated_jpeg","crop_exchange_bytes","detail")}
                           for r in res["regions"]],hide_index=True)
     with images:
@@ -197,7 +228,8 @@ def panel():
         if session and session.history:
             st.write("Latest poll",session.history[-1]["status"],"·",session.history[-1]["bytes"],"bytes")
         archives = sorted(path.parent.glob("history-*.json")) + list(path.parent.glob("expiry.json"))
-        st.caption(f"Captured historical communication · {sum(load(p).get('bytes',0) for p in archives):,} B")
+        control = sum(load(p).get("retention",{}).get("bytes",0) for p in path.parent.glob("*/summary.json"))
+        st.caption(f"Captured historical communication · {control+sum(load(p).get('bytes',0) for p in archives):,} B including {control:,} B retention control")
         if archives:
             choice = st.selectbox("Historical event",archives,format_func=lambda p:p.name,index=len(archives)-1)
             revision = load(choice)

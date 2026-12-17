@@ -25,6 +25,8 @@ def overlay(original, report, motion=False):
     layers = records(report)["layers"]
     occupied = []
     for item in layers:
+        if item["state"]=="budget_skipped" and item.get("detail")=="request limit":
+            item["state"] = "request_limit"
         color = COLORS[item["state"]]
         rect = [round(v*base.size[i%2]/original.size[i%2]) for i,v in enumerate(item["rect"])]
         draw.rectangle(rect, outline=color, width=3, fill=color+"42")
@@ -44,7 +46,9 @@ def overlay(original, report, motion=False):
     for i,(label,color) in enumerate(COLORS.items()):
         x,y = 12+(i%3)*(sheet.width//3), h+8+24*(i//3)
         draw.rectangle((x,y+4,x+12,y+16),fill=color)
-        draw.text((x+18,y), label.replace("_"," "), font=font(14),fill="white")
+        caption = {"budget_skipped":"byte limit","deadline_skipped":"time limit",
+                   "accepted_preview":"accepted prediction"}.get(label,label.replace("_"," "))
+        draw.text((x+18,y),caption,font=font(14),fill="white")
     draw.text((12,h+108),"Candidate processing only. Unassessed areas may contain missed objects.",
               font=font(15,True),fill="#fcd34d")
     return sheet

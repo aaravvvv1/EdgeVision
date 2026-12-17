@@ -7,6 +7,8 @@ from time import monotonic
 
 from ..camera.camera import Client, save_run
 from ..camera.encoding import replay
+from ..camera.deferred import HistoryClient
+from ..camera.frame_cache import FrameCache
 
 
 class Session:
@@ -23,7 +25,11 @@ class Session:
 
     def run(self):
         try:
-            c = self.client = Client()
+            c = self.client = Client(deliver=True)
+            mode = self.options["retention"]
+            if mode=="region" and self.options["policy"].deferred:
+                c.cache = FrameCache(capacity=1)
+            c.history = HistoryClient(c,mode=None if mode=="legacy" else mode)
             for timestamp, image in replay(self.source, limit=120, stride=self.options["stride"], fps=2):
                 paused = monotonic()
                 while self.pause.is_set() and not self.stop.wait(.1):
