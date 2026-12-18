@@ -25,6 +25,9 @@ elif page == "Image Analysis":
 elif page == "Video Analysis":
     from edgevision.dashboard import videos
     videos.page(server)
+elif page == "Network Communication":
+    from edgevision.dashboard import network
+    network.page(server)
 else:
     st.title(page)
     st.info("Select a workspace to continue.")

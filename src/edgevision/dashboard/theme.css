@@ -17,6 +17,7 @@
 .system{margin-top:20px;border-top:1px solid #d8e6ed;padding:22px 4px 8px}
 .system>div:not(.eyebrow){display:flex;justify-content:space-between;font-size:13px;margin-top:13px;color:#425e74}
 .system b{color:#09665d}.system small{display:block;color:#405970;font-size:12px;margin-top:14px}
+.wire{background:#103853;color:white;text-align:center;font-size:14px;padding:10px;border-radius:12px}.wire div{color:#61efcf;font-size:38px;line-height:1.1}
 .hero{background:linear-gradient(108deg,#0e2944,#103c53);border-radius:18px;padding:27px 32px;display:flex;align-items:center;gap:25px}
 .hero svg{width:34%;flex-shrink:0}.hero .eyebrow{color:#76e8d2}
 h1,.hero h1{letter-spacing:-1px!important;font-weight:740!important;font-size:32px!important;padding:6px 0!important}

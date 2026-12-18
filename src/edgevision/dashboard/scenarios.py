@@ -25,7 +25,7 @@ LESSONS = {
     "D":"Keep a region after eviction",
     "E":"Let retained pixels expire",
 }
-FOLDER = Path("runs/phase6/faculty")
+FOLDER = Path("runs/final-ui/faculty")
 
 
 def scene():
@@ -68,7 +68,7 @@ def fixture_server():
 
 
 def run(lesson,port):
-    c = Client(port,cache=FrameCache(capacity=1),deliver=True)
+    c = Client(port,cache=FrameCache(capacity=1),deliver=True,trace=True)
     historical = lesson in ("C","D","E")
     c.history = HistoryClient(c,mode="region" if historical else None,
                               ttl_ms=500 if lesson=="E" else 18000)
@@ -81,8 +81,13 @@ def run(lesson,port):
         raise RuntimeError(t.get("error","live deadline missed, try again"))
     result = t["result"]
     key = f"/{c.sequence.camera_id}/0"
+    diagnostics = []
     def get(route):
+        start = time.perf_counter_ns()
         r = c.http.get(c.base+route+key,timeout=3)
+        diagnostics.append(dict(path=route+key,dispatch_ns=start,http_ns=time.perf_counter_ns()-start,
+            up=0,down=len(r.content),status=r.status_code,server_ns=int(r.headers.get("X-Server-Ns",0)),
+            reply=r.json()))
         r.raise_for_status()
         return r.json()
     pending = get("/history")
@@ -90,6 +95,12 @@ def run(lesson,port):
         c.cache.put(c.sequence.issue(time.perf_counter_ns()),np.zeros_like(image))
     if lesson=="E":
         time.sleep(.55)
+    c.history.store.purge()
+    retained = list(c.history.store.items.items())
+    exact = False
+    if retained:
+        identity, (_, (x,y,r,b), stored) = retained[0]
+        exact = identity==(c.sequence.camera_id,0,t["frame"]["admitted_ns"],"r0") and np.array_equal(stored,image[y:b,x:r])
     poll = {}
     if historical:
         c.link = Link(Profile(up_mbps=5,down_mbps=5,rtt_ms=20))
@@ -99,14 +110,16 @@ def run(lesson,port):
     if result!=after:
         raise AssertionError("live result changed")
     c.http.close()
-    record = dict(lesson=lesson,synthetic=True,report=t,before=pending,poll=poll,history=history,
+    record = dict(diagnostics=diagnostics,original_bytes=image.nbytes,retained_before_poll=c.history.mode=="region" and bool(retained),
+                  exact_pixels=exact,lesson=lesson,synthetic=True,report=t,before=pending,poll=poll,history=history,
                   original_available=(c.sequence.camera_id,0) in c.cache.entries,
                   immutable=result==after,historical_bytes=c.history.budget.total)
     FOLDER.mkdir(parents=True,exist_ok=True)
     # Keep the exact encoded examples next to this scripted record for review.
-    if lesson == "A":
-        for name, data in pixels.items():
-            (FOLDER / f"{c.sequence.camera_id}-{name}.jpg").write_bytes(data)
+    if poll and c.history.review_jpeg:
+        pixels["history"] = c.history.review_jpeg
+    for name,data in pixels.items():
+        (FOLDER / f"{c.sequence.camera_id}-{name}.jpg").write_bytes(data)
     write(FOLDER/f"{lesson}-{time.time_ns()}.json",record)
     return record
 

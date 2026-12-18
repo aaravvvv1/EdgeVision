@@ -22,16 +22,22 @@ class HistoryClient:
         self.client = client
         self.budget = ByteBudget(budget)
 
-    def exchange(self, report, path, kind, body, reserve):
+    def exchange(self, report, path, kind, body, reserve, crop=None, image=None):
         c = self.client
         if len(body)+reserve > self.budget.remaining:
             report["status"] = "deferred budget exhausted"
             return None
         event = dict(path=path, attempted_bytes=len(body))
+        if getattr(c,"trace",False):
+            event.update(before_upload_ns=perf_counter_ns(), jpeg=len(image or b""),
+                         metadata=len(crop.model_dump_json().encode()) if crop else len(body),
+                         request=crop.model_dump() if crop else json.loads(body))
         report["events"].append(event)
         try:
             c.link.delay("up", len(body), event, 2000)
             start = perf_counter_ns()
+            if getattr(c,"trace",False):
+                event["dispatch_ns"] = start
             response = c.http.post(c.base+path, data=body, headers={"Content-Type":kind},
                                    timeout=10, allow_redirects=False)
         except (requests.RequestException, TimeoutError) as exc:
@@ -39,12 +45,22 @@ class HistoryClient:
             return None
         event.update(http_ns=perf_counter_ns()-start, status=response.status_code,
                      up=len(body), down=len(response.content))
+        if getattr(c,"trace",False):
+            event["server_ns"] = int(response.headers.get("X-Server-Ns",0))
+            try:
+                event["reply"] = response.json()
+            except ValueError:
+                event["reply"] = None
+            if image:
+                self.review_jpeg = image
         self.budget.record("up", body)
         self.budget.record("down", response.content)
         report["bytes"] += len(body)+len(response.content)
         report["overrun"] = max(0,-self.budget.remaining)
         try:
             c.link.delay("down", len(response.content), event, 2000)
+            if getattr(c,"trace",False):
+                event["received_ns"] = perf_counter_ns()
             response.raise_for_status()
             return response.json()
         except (requests.RequestException, TimeoutError, ValueError) as exc:
@@ -110,6 +126,7 @@ class HistoryClient:
         if live_pending:
             return report
 
+        self.review_jpeg = None
         query = dict(camera_id=c.sequence.camera_id, link=c.link.current().model_dump())
         self.store.purge()
         if self.mode=="full":
@@ -128,7 +145,7 @@ class HistoryClient:
             else:
                 crop,image = make_crop(c.cache, frame, grant, grant.requests[0], high)
             report.update(frame_id=frame.frame_id, roi_id=crop.roi_id, cache=crop.status)
-            out = self.exchange(report,"/deferred/crops", *encode_body(crop,image), 65536)
+            out = self.exchange(report,"/deferred/crops", *encode_body(crop,image), 65536, crop, image)
             if out:
                 if "revision" in out:
                     if any(out[k]!=getattr(frame,k) for k in ("camera_id","frame_id","admitted_ns")) or out["roi_id"]!=crop.roi_id:

@@ -28,7 +28,8 @@ from ..common.live import VARIANTS
 
 
 class Client:
-    def __init__(self, port=8000, cache=None, deliver=False):
+    def __init__(self, port=8000, cache=None, deliver=False, trace=False):
+        self.trace = trace
         self.deliver = deliver
         self.base = f"http://127.0.0.1:{port}"
         self.http = requests.Session()
@@ -83,6 +84,8 @@ class Client:
                     raise TimeoutError("live deadline reached")
             event = dict(path=path, attempted_bytes=len(body), jpeg=len(data or b""),
                          metadata=len(message.model_dump_json().encode()) if message else 0)
+            if self.trace and message:
+                event["request"] = message.model_dump()
             if path == "/crops":
                 event.update(roi_id=message.roi_id, status_sent=message.status)
             events.append(event)
@@ -105,6 +108,12 @@ class Client:
             server = int(response.headers.get("X-Server-Ns", "0"))
             event.update(status=response.status_code, up=len(body), down=len(response.content),
                          http_ns=elapsed, server_ns=server, residual_ns=elapsed-server)
+            if self.trace and message:
+                # Retain only protocol JSON. No HTTP headers, paths to user files or JPEG data.
+                try:
+                    event["reply"] = [json.loads(line) for line in response.content.splitlines()]
+                except ValueError:
+                    event["reply"] = None
             if message:
                 budget.record("up", body)
                 budget.record("down", response.content)

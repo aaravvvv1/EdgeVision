@@ -42,6 +42,9 @@ def capture(client, pixels, options, mode, stamp=0, video=False):
         storage=client.history.mode or "legacy", history_limit=client.history.budget.limit,
         stride=options.stride if video else None)
     report["synthetic"] = client.info["detector"]["model"]=="scripted"
+    for key,(_,_,roi) in client.history.store.items.items():
+        if key[2]==report["frame"]["admitted_ns"]:
+            media["retained_"+key[-1]] = shrink(roi,320)
     if video:
         media["original"] = shrink(pixels)
     else:
@@ -51,7 +54,7 @@ def capture(client, pixels, options, mode, stamp=0, video=False):
 
 def analyze(pixels, options, compare=False, port=None, progress=None):
     records = []
-    client = Client(port or session.PORT,deliver=True)
+    client = Client(port or session.PORT,deliver=True,trace=True)
     try:
         modes = COMPARE if compare else (options.mode,)
         for i, mode in enumerate(modes):

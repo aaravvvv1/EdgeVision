@@ -84,6 +84,7 @@ class Run:
         self.source,self.options = source,options
         self.port = port or session.PORT
         self.samples,self.polls = [],[]
+        self.history_media = {}
         self.stop,self.pause = Event(),Event()
         self.state,self.error = "Starting",""
         self.client = None
@@ -109,7 +110,7 @@ class Run:
         opt,src = self.options,self.source
         used = 0
         try:
-            c = self.client = Client(self.port,deliver=True)
+            c = self.client = Client(self.port,deliver=True,trace=True)
             if opt.deferred:
                 if opt.storage=="region":
                     c.cache = FrameCache(capacity=1)
@@ -165,6 +166,8 @@ class Run:
         self.client.link.profile = self.options.network
         try:
             poll = self.client.history.poll()
+            if self.client.history.review_jpeg:
+                self.history_media[len(self.polls)] = self.client.history.review_jpeg
             self.polls.append(poll)
             return poll
         finally:
