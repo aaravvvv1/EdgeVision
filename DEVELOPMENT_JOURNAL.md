@@ -1,5 +1,11 @@
 # EdgeVision development journal
 
+## 18 December 2026 · Phase 6 recovery check
+
+Resumed at the clean release commit 00d4c0a with the private files, Git bundle and inventory already present. The verification receipt was missing. A test clone reproduced a Windows checkout mismatch in the one-byte evaluation .gitkeep file. Its protected SHA-256 covers one LF. Added a scoped Git attribute to prevent CRLF conversion on checkout. The original file, evidence inventories, application, tests and settings stayed unchanged. The existing software and GPU results therefore still apply.
+
+The backup procedure retains the previous bundle and inventory under prior-00d4c0a, reuses the private files and verifies the corrected clone against the original guard. The post-commit verification record belongs in VERIFIED.json beside the bundle. Check its commit against the release tip before restoration. The pending publication gates remain unchanged.
+
 ## 17 December 2026 · Phase 6 · v1.0.0
 
 After the connector returned 404, authenticated GitHub metadata confirmed the private repository. The reviewed branch was clean, tracked assets and history were scanned and only phase-5 was pushed at faef6f2f5adc901754f3b099888e2eab055686cc. Created local phase-6 there. No merge or tag.

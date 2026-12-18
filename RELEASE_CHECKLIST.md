@@ -47,5 +47,6 @@ The workload began before the final validation and error-reporting changes. A fo
 - [x] Freeze scope. No unresolved critical failure reproduced. No architecture, scheduling or scoring changes.
 - [x] Confirm private remote, accepted phase-5 push and local ancestry through every development branch. Main was acbf49c at verification.
 - [x] Prepare the local restore procedure. Record post-commit bundle verification and SHA-256 inventory outside Git so the release can include its own final commit.
+- Verify the release tip against VERIFIED.json in the backup root. The earlier 00d4c0a bundle is retained only for provenance. Its Windows checkout can change the protected evaluation placeholder's line ending. Use the top-level bundle for recovery.
 - [ ] Obtain owner approval before advancing main, pushing phase-6 or main, creating or publishing the v1.0.0 tag or publishing a release. Recheck private visibility and fast-forward ancestry before acting.
 - [ ] Supervisor decision on academic title. Review applicable university and third-party terms before distribution. Manuscript and final academic submission require separate instructions.
