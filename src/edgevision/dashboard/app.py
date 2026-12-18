@@ -19,6 +19,9 @@ elif page == "Video Analysis" and st.session_state.get("review_mode"):
         st.session_state.review_mode = False
         st.rerun()
     runpy.run_path(str(Path(__file__).with_name("review.py")))
+elif page == "Image Analysis":
+    from edgevision.dashboard import images
+    images.page(server)
 else:
     st.title(page)
     st.info("Select a workspace to continue.")
