@@ -4,7 +4,8 @@ import json
 from PIL import Image, ImageDraw
 import streamlit as st
 
-from .scenarios import FOLDER, LESSONS, fixture_server, run, scene
+from . import scenarios
+from .scenarios import fixture_server, run, scene
 from ..common.inspection import COLORS
 
 KEY = {
@@ -12,8 +13,8 @@ KEY = {
     "requested":("#A87900","Selected","The server asked for a sharper look."),
     "recovered":("#1964C7","Recovered","A crop prediction survived fusion. Accuracy needs labels."),
     "inconclusive":("#7453BD","Inconclusive","The crop produced no accepted new prediction."),
-    "bytes":("#B54B12","Byte limit","Remaining bytes could not cover this crop."),
-    "deadline_skipped":("#C03055","Time limit","The estimated work would exceed a time allowance."),
+    "bytes":("#B54B12","Data allowance exceeded","Remaining bytes could not cover this crop."),
+    "deadline_skipped":("#C03055","Insufficient time","The estimated work would exceed a time allowance."),
     "count":("#8E4C25","Request limit","The frame already reached its request count."),
     "retained":("#007B94","Retained","The camera acknowledged local pixels for later use."),
     "pending":("#7A4C98","Awaiting recovery","The server has a pending historical job."),
@@ -80,88 +81,111 @@ def draw(image,rect,label,color,boxes=()):
     return im
 
 
+
+LESSONS = {
+    "A": ("Selective recovery","A small detail is hard to read. Can the server request just that area?","crop_free"),
+    "B": ("Limited resources","The preview fits. Will the remaining data allowance cover a closer look?","speed"),
+    "C": ("Recover an earlier region","The link improves after the live deadline. Can we review the past?","history"),
+    "D": ("Keep only the region","A new frame replaces the original. Can the exact selected pixels survive?","layers"),
+    "E": ("Historical expiry","The evidence expires. Will the system reject a stale request?","timer_off"),
+}
+
+
 def faculty():
-    st.markdown("""<div class="banner"><span>EDGEVISION &nbsp; / &nbsp; FACULTY DEMO</span>
-    <br><b>What did the camera keep?</b>
-    <p>Follow one region from a compressed preview to a live decision and a separate historical review.</p>
-    </div>""",unsafe_allow_html=True)
-    st.caption("SYNTHETIC TEST CARD  ·  Scripted detector  ·  Real HTTP exchanges on this laptop  ·  No accuracy claim")
-    left,right = st.columns([4,1])
-    choice = left.selectbox("Guided scenario",list(LESSONS),format_func=lambda k:k+"   ·   "+LESSONS[k],
-                            index=3,label_visibility="collapsed")
-    go = right.button("Run scenario",type="primary",width="stretch")
-    files = sorted(FOLDER.glob(choice+"-*.json"))
+    from .protocol import flat, messages
+    from .shell import heading, flow, action
+    heading("GUIDED LAB  /  SYNTHETIC","Project Demonstration",
+            "Scripted detector on a test card · real local HTTP exchanges · no detection accuracy claim.")
+    app = st.session_state
+    choice = app.get("lesson_id","D")
+    left,right = st.columns([3,1])
+    with right:
+        go = st.button("Run Demonstration",type="primary",width="stretch")
+    with left:
+        st.markdown(f"**{choice} · {LESSONS[choice][0]}**  —  {LESSONS[choice][1]}")
+    for col,(letter,(name,problem,icon)) in zip(st.columns(5),LESSONS.items()):
+        with col:
+            if st.button(f"{letter} · {name}",icon=f":material/{icon}:",width="stretch",
+                         type="primary" if letter==choice else "secondary",help=problem):
+                app.lesson_id = letter
+                app.pop("lesson",None)
+                st.rerun()
     if go:
         try:
-            with st.spinner("Running the local camera and scripted server…"), fixture_server() as port:
-                record = run(choice,port)
+            with st.spinner("Sending the test card to the scripted server…"), fixture_server() as port:
+                app.lesson = run(choice,port)
+                app.last_source = "Scripted demo"
         except Exception as exc:
-            st.error(str(exc))
+            st.error(f"Lesson interrupted. {exc}")
             return
-        st.success("New exchange completed and recorded.")
-    elif files:
-        record = json.loads(files[-1].read_text())
-    else:
-        st.info("Run this scenario to collect a local example.")
-        legend()
-        return
+    record = app.get("lesson")
+    if not record:
+        files = sorted(scenarios.FOLDER.glob(choice+"-*.json"))
+        if not files:
+            st.info("Choose a card, then run the demonstration. D shows retention after eviction.")
+            return
+        record = app.lesson = json.loads(files[-1].read_text())
+        st.caption("Previously recorded example · run again for a fresh transaction.")
     t = record["report"]
     result = t["result"]
     row = result["regions"][0]
     log = t.get("retention",{})
     revisions = record["history"]["revisions"]
     last = revisions[-1] if revisions else None
-    live_state = KEY[state(row)]
-    historical = choice in ("C","D","E")
-    metrics = st.columns(4)
-    metrics[0].metric("Live traffic",f'{t["total"]:,} B')
-    metrics[1].metric("Live decision",f'{t["transaction_ns"]/1e6:.0f} ms')
-    metrics[2].metric("Retained pixels",f'{log.get("pixel_bytes",0)/1024:.0f} KiB')
-    metrics[3].metric("Historical traffic",f'{record["historical_bytes"]:,} B')
+    m = st.columns(4)
+    m[0].metric("Live data",f'{t["total"]:,} B')
+    m[1].metric("Original storage",f'{record["original_bytes"]:,} B')
+    m[2].metric("Retained pixels",f'{log.get("pixel_bytes",0):,} B')
+    m[3].metric("Historical data",f'{record["historical_bytes"]:,} B')
     a,b = st.columns(2)
     card = Image.fromarray(scene()[:,:,::-1])
-    with a:
-        st.markdown("**Live decision · version 0**")
-        st.image(draw(card,row["rect"],live_state[1],live_state[0],result["detections"]),width="stretch")
-        st.caption(f'{t["frame"]["policy"]["link"]["up_mbps"]:g} Mbps up · {len(result["detections"])} accepted '
-                   f'· {row["reason"].replace("_"," ")} · 1,000 ms deadline')
-    with b:
-        if last:
-            color,label,_ = KEY[last["status"]]
-            st.markdown(f'**Historical review · revision {last["revision"]}**')
-            st.image(draw(card,row["rect"],label,color,last["detections"]),width="stretch")
-            st.caption(f'5 Mbps restored · {len(last["detections"])} accepted · {last["detail"]}')
-        else:
-            st.markdown("**Server request**" if result["requests"] else "**Admission check**")
-            st.image(draw(card,row["rect"],"Selected for inspection" if result["requests"] else "Insufficient bytes",
-                          KEY["requested"][0] if result["requests"] else live_state[0]),width="stretch")
-            st.caption(f'Estimated JPEG {row["estimated_jpeg"]:,} B · Live budget {t["frame"]["policy"]["budget"]:,} B')
-    if historical:
-        evicted = "available" if record["original_available"] else "evicted"
-        stored = "Retained" if log.get("available") else "Unavailable"
-        pending = "Awaiting recovery" if record["before"]["pending"] else "No pending job"
-        st.markdown(f'**{stored}** → {pending} → original {evicted} → '
-                    f'**{last["status"] if last else "no revision"}**')
-        st.caption("The outlines use the saved test card for illustration. An expired camera entry cannot supply pixels. "
-                   "Version 0 was checked again after polling and stayed unchanged.")
+    shade,title,detail = KEY[state(row)]
+    a.image(draw(card,row["rect"],title,shade,result["detections"]),width="stretch",
+            caption=f'Original live result · {len(result["detections"])} accepted · archived illustration')
+    if last:
+        color,label,_ = KEY[last["status"]]
+        b.image(draw(card,row["rect"],label,color,last["detections"]),width="stretch",
+                caption=f'Historical revision {last["revision"]} · {last["detail"]} · {len(last["detections"])} accepted')
     else:
-        st.caption(live_state[2]+" The outline marks a candidate. Teal inner outlines are model predictions.")
-    if choice == "A":
-        columns = st.columns(3)
-        columns[0].image(card, caption="Camera original · 800 × 480", width="stretch")
-        for col, name, label in zip(columns[1:], ("preview", "r0"),
-                                    ("Received preview", "Requested high-quality crop")):
-            path = FOLDER / f'{t["frame"]["camera_id"]}-{name}.jpg'
-            if path.is_file():
-                col.image(str(path), caption=f"{label} · {path.stat().st_size:,} B", width="stretch")
-    if historical and log.get("plan"):
-        sent = sum(e.get("up", 0) for e in record["poll"]["events"] if e["path"] == "/deferred/crops")
-        st.caption(f'Server retention instruction · frame 0 / r0 · {row["rect"]} · '
-                   f'camera ACK {log["queued"]} · historical crop POST {sent:,} B')
-    st.caption(f'{len(result["regions"])} candidate · {len(result["requests"])} selected live · '
-               f'{result["inspection"]["unresolved"]} unresolved live. Scripted detections can be wrong.')
-    legend()
-    with st.expander("Inspect the region and recorded messages"):
+        selected = bool(result["requests"])
+        b.image(draw(card,row["rect"],"Selected for inspection" if selected else title,KEY["requested"][0] if selected else shade),
+                width="stretch",caption=f'Candidate r0 · estimated {row["estimated_jpeg"]:,} B · {len(result["requests"])} selected')
+    steps = ["Camera original","Compressed preview","Uncertain region"]
+    steps += ["Server request","Exact crop",title] if result["requests"] else [title]
+    flow(steps,"LIVE")
+    st.caption(f'{t["frame"]["policy"]["link"]["up_mbps"]:g} Mbps up · {t["frame"]["policy"]["budget"]:,} B budget · '
+               f'{t["transaction_ns"]/1e6:.1f} ms · {result["inspection"]["unresolved"]} unresolved · {row.get("detail") or detail}')
+    if log:
+        seen = "Full frame present" if record["original_available"] else "Full frame evicted"
+        alive = "Region available" if record["retained_before_poll"] else "Region unavailable"
+        steps = ["Retention instruction","Camera ACK"] if log.get("queued") else ["No acknowledged job"]
+        flow(steps+[seen,alive,"5 Mbps restored",last["status"] if last else "No revision"],"LATER")
+        cost = sum(e.get("up",0) for e in record["poll"]["events"] if e["path"]=="/deferred/crops")
+        st.write(f'Frame 0 · region r0 · bounds {row["rect"]} · historical crop upload {cost:,} B')
+        if record["exact_pixels"]:
+            st.success("Camera, frame, admission and region keys matched. Stored pixels equalled the original slice before polling.")
+        if choice=="D":
+            st.caption("Storage at acknowledgement · full frame versus selected pixels")
+            for name,value in (("Full frame",record["original_bytes"]),("Region",log["pixel_bytes"])):
+                st.progress(value/record["original_bytes"],text=f"{name} · {value:,} B")
+        if record["immutable"]:
+            st.caption("Verified by fetching the original decision again after polling. Every field stayed identical. The illustrated card is a recorded view outside the active cache.")
+    cols = st.columns(3)
+    cols[0].image(card,caption="Recorded camera original")
+    for col,name,text in [(cols[1],"preview","Server preview"),(cols[2],"r0" if choice=="A" else "history","Received crop")]:
+        path = scenarios.FOLDER/f'{t["frame"]["camera_id"]}-{name}.jpg'
+        if path.exists():
+            col.image(str(path),caption=f"{text} · {path.stat().st_size:,} B")
+    if choice=="A" and row["state"]=="recovered":
+        st.info("A sharper crop contributed a prediction. The server needed only a preview and that rectangle.")
+    elif choice=="B":
+        st.info("The data allowance blocked inspection. A request-count limit, time refusal and failed exchange are separate outcomes.")
+    elif last:
+        st.info("Expired evidence produced no substitute pixels." if last["status"]=="expired" else
+                f'The earlier evidence produced a separate historical outcome · {last["status"]}.')
+    with st.expander("Recorded HTTP messages and exact region details"):
+        st.dataframe(flat(messages(t,[record["poll"]],record["diagnostics"])),hide_index=True)
         describe(t,row,[record["poll"]])
         st.json(record,expanded=False)
-    st.caption(f'Saved local event · {t["frame"]["camera_id"]}  /  frame 0  /  r0')
+    action("View Network Communication","Network Communication")
+    action("Try actual YOLO on an image","Image Analysis")

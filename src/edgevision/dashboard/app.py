@@ -29,5 +29,5 @@ elif page == "Network Communication":
     from edgevision.dashboard import network
     network.page(server)
 else:
-    st.title(page)
-    st.info("Select a workspace to continue.")
+    from edgevision.dashboard import research
+    research.page()
