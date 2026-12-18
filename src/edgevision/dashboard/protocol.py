@@ -21,12 +21,16 @@ def route(path):
     return next(k for k in ENDPOINTS if path==k or path.startswith(k+"/"))
 
 
+def same_frame(frame, poll):
+    return all(poll.get(k)==frame[k] for k in ("camera_id","frame_id","admitted_ns"))
+
+
 def exchanges(t,polls=(),diagnostics=()):
     """Attach grants to the exact frame only. Empty polls belong to the session."""
     f = t["frame"]
     entries = list(t["events"])+t.get("retention",{}).get("events",[])+list(diagnostics)
     for p in polls:
-        if p.get("frame_id")==f["frame_id"] and p.get("admitted_ns",f["admitted_ns"])==f["admitted_ns"]:
+        if same_frame(f,p):
             entries.extend(p["events"])
     return sorted(entries,key=lambda e:e.get("before_upload_ns",e.get("dispatch_ns",0)))
 
@@ -53,7 +57,7 @@ def messages(t,polls=(),diagnostics=()):
             reply += " + live decision"
         if key.startswith("/deferred") and isinstance(event.get("reply"),dict):
             outcome = event["reply"].get("status",outcome)
-        elif key=="/crops" and event.get("reply"):
+        elif key=="/crops" and code==200 and event.get("reply"):
             outcome = event["reply"][0].get("status",outcome)
         reason = ""
         if not code or code>=400 or event.get("blocked"):
@@ -122,7 +126,7 @@ def stages(t,polls=()):
     if log.get("plan"):
         steps.append(f'Server offered {len(log["plan"]["regions"])} regions. Camera confirmed {len(log["available"])} available locally.')
     for p in polls:
-        if p.get("frame_id")==f["frame_id"] and "revision" in p:
+        if same_frame(f,p) and "revision" in p:
             steps.append(f'Historical revision {p["revision"]} · {p["status"]}')
     return steps
 

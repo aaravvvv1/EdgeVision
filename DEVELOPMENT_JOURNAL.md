@@ -1,5 +1,15 @@
 # EdgeVision development journal
 
+## 18 December 2026 · Final application candidate
+
+Started from the accepted Phase 6 branch at be24b3f. Preserved its verified backup and research records. Confirmed private origin, six remote branches, main ancestry and absence of an existing release tag. Continued on final-ui in six milestones spanning navigation, images, video, HTTP visualization, guided lessons with research results and final verification. No study changes or new runtime dependencies.
+
+Kept uploaded media in session memory apart from private codec temporaries. The earlier saved replay lab remains available. Playback reads completed transaction records because messages are published after each camera call. Only frame-associated historical polls enter frame totals. Empty polls remain visible as session costs. The image comparison reuses decoded pixels and withholds percentages for missed deliveries.
+
+During Chrome checks a 2 Mbps B0 upload exceeded the allowance. The recommended 5 Mbps comparison delivered all four attempts. Corrected native scaling on reduced review frames, restored controls through remembered defaults, separated unassigned polls and refreshed post-poll totals. The scripted network view initially expected the synthetic flag inside the sample. It now marks the recording explicitly. Added all five lesson-to-network regressions and repeated D, a custom upload, navigation and deferred video recovery in Chrome.
+
+The full suite and a separate CUDA inference check passed. Camera/server counters reconciled across seven modes. See [acceptance](RELEASE_CHECKLIST.md) and [measured examples](PROJECT_EVIDENCE.md). Keep final-ui private and local until approved. Freeze features. The proposed title still needs supervisor review.
+
 ## 18 December 2026 · Phase 6 recovery check
 
 Resumed at the clean release commit 00d4c0a with the private files, Git bundle and inventory already present. The verification receipt was missing. A test clone reproduced a Windows checkout mismatch in the one-byte evaluation .gitkeep file. Its protected SHA-256 covers one LF. Added a scoped Git attribute to prevent CRLF conversion on checkout. The original file, evidence inventories, application, tests and settings stayed unchanged. The existing software and GPU results therefore still apply.

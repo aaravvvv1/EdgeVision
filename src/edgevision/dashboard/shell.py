@@ -1,5 +1,6 @@
 """Navigation, system health and the two teaching diagrams."""
 from pathlib import Path
+from base64 import b64encode
 from html import escape
 import requests
 import streamlit as st
@@ -68,6 +69,7 @@ def flow(items, title):
 
 
 def home(server):
+    artwork = b64encode(Path(__file__).with_name("request.svg").read_bytes()).decode("ascii")
     st.html("""<section class="hero">
     <div><div class="eyebrow">EDGE COMPUTING &nbsp; / &nbsp; OBJECT DETECTION</div>
     <h1>EdgeVision</h1>
@@ -75,20 +77,7 @@ def home(server):
     Instead of sending every high-resolution image, it sends compressed previews and selectively
     requests clearer image regions. When communication resources are insufficient, the system
     identifies unresolved regions and can retain and investigate them later.</p></div>
-    <svg viewBox="0 0 360 222" role="img" aria-label="Diagram of a camera focusing on a small region of a street">
-    <defs><pattern id="grid" width="19" height="19" patternUnits="userSpaceOnUse">
-    <path d="M19 0H0V19" fill="none" stroke="#376078"/></pattern></defs>
-    <rect x="8" y="9" width="344" height="204" rx="15" fill="url(#grid)" stroke="#44778c"/>
-    <path fill="#214962" d="M10 165V86H44V49H83V97H120V74H168V108H240V68H315V102H350V165Z"/>
-    <path d="M10 165H350M26 185H330" stroke="#84b2c6" stroke-dasharray="22 9"/>
-    <g fill="#bfe8f1"><path d="M128 140h18l15-18h39l17 18h16v17H128Z"/>
-    <circle cx="149" cy="157" r="8"/><circle cx="213" cy="157" r="8"/></g>
-    <path d="M154 139l11-13h14v13Zm30 0v-13h14l12 13Z" fill="#163c51"/>
-    <path d="M120 129v-17h18m86 0h18v17m0 23v18h-18m-86 0h-18v-18" stroke="#43f3c5" stroke-width="3" fill="none"/>
-    <path d="M243 111l37-38" stroke="#43f3c5" stroke-dasharray="4 3"/>
-    <rect x="232" y="30" width="100" height="44" rx="7" fill="#074754" stroke="#43f3c5"/>
-    <text x="282" y="57" fill="#98ffe4" text-anchor="middle" font-size="14">Crop request</text>
-    </svg></section>""")
+    <img class="illustration" alt="Illustration of a small crop request" src="data:image/svg+xml;base64,%s"></section>""" % artwork)
     if not server:
         st.warning("Detection server unavailable. Check the launcher and refresh. Guided lessons work offline.")
         st.button("Start", disabled=True, help="Start the local service first.")

@@ -1,5 +1,18 @@
 # EdgeVision implementation plan
 
+## Final application milestone · 18 December 2026
+
+Accepted starting point be24b3f on phase-6. The full candidate is local on final-ui. No new research phase.
+
+- [x] Six navigation pages, application status, operator guidance and saved replay access.
+- [x] Validate custom images, perform real camera exchanges, compare the same pixels, explain region outcomes and verify exports.
+- [x] Validate uploaded clips, sample at bounded rates, update settings between admissions, replay, stop, inspect motion, poll and decode the annotated export.
+- [x] Show real directions, timings and application bytes, filter recorded messages and verify the camera ledger against server counts.
+- [x] Run scripted A–E and verify both research pages against protected tables and graphs.
+- [x] Full tests, opt-in GPU check, real browser journeys, repeated workload, dependency comparison, updated guides and release review. See [acceptance](RELEASE_CHECKLIST.md).
+- The post-commit restore receipt is external to the bundle. Check both backup layers using [Recovery](RECOVERY.md).
+- [ ] Only after explicit approval, publish the reviewed branch and separately authorize main, tag and release operations. Keep v1.0.0 reserved. Supervisor approval of the proposed title and later academic writing remain separate.
+
 ## Phase 6 · 17 December 2026 · Final engineering freeze
 
 - [x] Preserve history. Verify private origin and push only accepted phase-5 at faef6f2. Branch phase-6 locally.

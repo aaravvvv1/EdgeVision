@@ -1,8 +1,53 @@
 # Operator manual
 
-From PowerShell in EdgeVision run `.\Start-EdgeVision.ps1`. Wait for the ready address. The banner identifies camera state, API availability, model, GPU and tensor device. Everything runs on this laptop. Stop replay before refreshing or shutting down. Ctrl+C in the launcher stops its services. Close the browser tab separately.
+## Six-page presentation workflow
 
-## First replay
+Start `.\Start-EdgeVision.ps1` from the project root and wait for **Home**. Check Connected, yolo11n.pt and cuda:0. Keep one tab open. Stop the worker before reloading, then use Ctrl+C in the launcher when finished.
+
+### Image Analysis
+
+Drop a local JPG/JPEG, PNG or still WebP, browse, or press **Use sample image** for bus.jpg. Check filename, size and orientation-corrected dimensions. Use **Fast Network**, P and **Analyze Image**. Read the original, encoded input and final result left to right. Expand **Detection, region and inspection details**. In **Requested regions**, pick the candidate for reason, original bounds, estimate, granted cap, cost and outcome. View the map and legend. Diagonal stripes mean inspection was inconclusive. Purple borders indicate a queued region at acknowledgement. No earlier frame exists for motion.
+
+**Compare Transmission Methods** repeats the same decoded pixels in B0, B1, B2 and P. Inspect each method in the selector, scroll the table horizontally for timings and deadlines, and download PNG, CSV, JSON and summary before replacing results. A deadline refusal can leave the percentage blank. Higher counts alone tell us nothing about precision. Change the file or press **Clear Image** to discard results. Limits default to 20 MiB, 20 million pixels and 8,192 per side. The local browser retains any downloads you choose.
+
+### Video Analysis
+
+Upload MP4, MOV or AVI up to 100 MiB and 300 s using a supported local decoder. Expand **Preview footage**. Playback in a browser depends on codec support, so use the first decoded frame to confirm contents. Try **Use sample video**, P, **Very Slow Network**, **Recover earlier unresolved regions**, and **Advanced Settings → Sample every N frames** set to 4. Leave storage at **Retain selected regions**. Press **Start Analysis**, change to **Fast Network** after the first sample and let it finish. The displayed applied settings belong to each recorded sample. Link, deadline, live budget, map and preview changes affect subsequent admissions. Method, sampling, history allowance and storage need a fresh run.
+
+**Pause** waits between samples, **Resume** continues and **Stop** lets the in-flight operation finish. A two-minute pause stops the worker. **Replay** starts a new camera with current controls. **Reset** requests a stop and clears input and results on completion. Download before replay, reset or refresh. A refresh creates a new UI session and the old bounded worker may finish without a viewer.
+
+After completion or stop, promptly press **Poll historical queue** on Fast Network. Each click can return one separate revision. Timing, eligibility and available pixels determine the outcome. Switching methods or checking an archived image cannot restore missing pixels. In **Review sample** select a later frame. Expand **Review detections, regions and motion → Motion evidence**. Motion shows change between sampled frames. An orange cell need not contain an object.
+
+Use **Prepare annotated video → Download annotated video** for 960 × 576 MJPEG AVI at 2 samples/s without audio. Labels give source frame and time. Unsampled frames are omitted. **Frame CSV**, **Records JSON**, **Detection summary** and **Inspection summary** describe the completed subset. The source label counts from 1, JSON source_index from 0. A frame ID is a camera admission sequence number.
+
+### Link controls
+
+| Emulated preset | Up / down Mbps | RTT ms |
+| --- | --- | --- |
+| Very Slow | 0.5 / 5 | 150 |
+| Limited | 1 / 5 | 80 |
+| Normal | 2 / 5 | 20 |
+| Fast | 5 / 5 | 20 |
+
+**Custom Network** unlocks both rates and RTT. Zero disables pacing in that direction. Advanced settings include jitter, deadline (default 1,000 ms), live allowance (600,000 B), encoding and map. For video the history budget defaults to 500,000 B. Choose the scheduling policy via the recovery configuration. B0 is uncapped. All measurements use local HTTP and emulation.
+
+### Network Communication
+
+Select the recording, frame and message type. **Refresh records** includes newly finished samples. **Play**, **Pause**, **Replay** and **Inspect a message** move through recorded events without running detection again. The arrow shows an observed direction. A cross marks an unconfirmed exchange. Open **HTTP transaction inspector** for typed JSON. Expand statistics for timings, settings and session polls. Compare the camera and server views and open the protocol reference. Download event CSV, transaction JSON, metrics JSON, flow PNG and annotation. Keep these files private.
+
+The frame totals include confirmed POST bodies only. Upload and download include the selected frame's live and historical exchanges. A poll with no grant belongs to the session. Diagnostic GETs are separate. Metadata, JPEG and multipart framing are parts of a body. Avoid adding them twice. HTTP duration includes handler time. Injected waits are separate.
+
+Optional packet inspection is unnecessary for the demonstration. If Wireshark already has permitted loopback capture, restrict capture to your own local session, use display filter `tcp.port == 8000` (or the chosen API port) and inspect HTTP POST requests and replies. Stop capture immediately. Keep captures private because they may contain images. TCP segmentation, headers, acknowledgements and retransmissions affect packet sizes. Skip this step if access or drivers are unavailable.
+
+### Project Demonstration and Research Results
+
+Select a letter and press **Run Demonstration** for a fresh scripted HTTP exchange. D is the principal lesson. See the [script](FACULTY_PRESENTATION_SCRIPT.md). In **Research Results** switch between Phase 4 and Phase 5, select a graph and download its original PNG. These are frozen measurements. Uploads cannot modify these tables.
+
+From PowerShell in EdgeVision run `.\Start-EdgeVision.ps1`. Wait for the ready address. The sidebar identifies camera state, API availability, model, GPU and tensor device. Everything runs on this laptop. Stop replay before refreshing or shutting down. Ctrl+C in the launcher stops its services. Close the browser tab separately.
+
+## Saved replay lab
+
+The following legacy controls live under **Video Analysis → Open saved replay lab**. This optional lab saves evidence under runs. Use **Back to Video Analysis** to return.
 
 1. Choose **Live replay**, then **Local source**. Use traffic.mp4 from data/raw or the packaged bus.jpg. A still produces one frame. **Sample every N frames** sets the video stride. At stride 15 a 30 FPS video advances half a second per sample. The camera targets two samples per second for up to 120 frames and can run slower.
 2. **Recovery configuration** selects B0 full JPEG, B1 preview alone, B2 confidence only, P confidence and motion ranked by estimated benefit per byte, A1 motion only, A2 the same feasibility checks in proposal order, or A3 proposal order without estimated-cost selection. Hard limits still apply. Begin with P.
@@ -25,4 +70,4 @@ From PowerShell in EdgeVision run `.\Start-EdgeVision.ps1`. Wait for the ready a
 
 Enable **Defer unresolved regions** before starting. **Historical storage** offers Retain regions (one original plus a 16 MiB region allowance), Managed full frames (confirm availability in the FIFO), or Phase 4 full frames (legacy queue). Try 1 Mbps up and 600 ms. Stop or finish, select the same camera, restore 5 Mbps and use **History → Poll historical queue** promptly. Each click seeks at most one idle job under a separate 500,000-byte session allowance. The region may expire, be refused or yield no new prediction. Use **Check current historical status** on a managed frame for its present state. Changing storage requires a fresh replay.
 
-**Faculty demo** opens five scripted lessons. Choose a scenario and press **Run scenario** for a new exchange. The latest saved example can be shown before the button is pressed. See [the team workflow](FACULTY_DEMO.md).
+**Project Demonstration** opens five scripted lessons. Choose a scenario and press **Run Demonstration** for a new exchange. The latest saved example can be shown before the button is pressed. See [the team workflow](FACULTY_DEMO.md).

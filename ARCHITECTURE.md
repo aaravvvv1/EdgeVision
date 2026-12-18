@@ -1,5 +1,35 @@
 # EdgeVision architecture
 
+## Final application boundary · 18 December 2026
+
+The application layer on final-ui extends the Phase 6 implementation. The six primary pages replace the old top-level replay selector. Existing saved replay controls remain under Video Analysis. The frozen methods, endpoint contracts, experiment configurations and truth matching stay unchanged. The UI uses the camera Client with decision delivery and local tracing enabled. There is no second inference pipeline.
+
+| Module under src/edgevision/dashboard | Responsibility |
+| --- | --- |
+| app, shell, theme.css, request.svg | Navigation and health snapshot on page runs. The Home drawing is illustrative. |
+| media, images, analysis | Validate and orient still pixels, camera capture, serial comparisons, measured fields, annotations and exports. |
+| settings, videos, video_worker | Typed options, admission snapshots, worker lifecycle, sampling, local decode and MJPEG export. |
+| results, inspection | Read completed samples, explain proposals and revisions and select a single rectangle. Coordinate scaling uses native dimensions even on reduced review frames. |
+| protocol, network | Reconstruct recorded directions and statuses, present typed message metadata, count and export confirmed bytes. |
+| scenarios, research | Separate scripted HTTP transactions and read-only verification of frozen studies. |
+| review, session | Earlier saved replay lab, distinct from in-memory upload analysis. |
+
+### Data lifetime
+
+Uploads are read as bytes. File names never choose a filesystem destination. The image workflow holds the current decoded still and the latest run or four-way comparison in the browser session's server-side state. Each comparison record shares one display original and stores a decoded-pixel SHA-256. A fresh camera client prevents temporal leakage between analyses. The video worker owns one decoder and one serial camera. It snapshots immutable settings at each sampled admission and publishes only completed samples. The page polls progress while active. Playback of network messages sends no new camera requests.
+
+The worker checks container signatures, dimensions, frame count, rates and duration. Video decoding uses a unique temporary directory below runs/final-ui/tmp. It releases handles before removing files. Encoding also uses temporary storage. User paths are never removed. A force-kill can leave a temporary folder. A refresh loses UI state and the old worker can complete within its limits. Use one trusted local session. Limits are per session. The controls provide up to 120 samples, a 96 MiB review-media stop threshold checked after each sample, up to 64 poll records, a two-minute unattended pause timeout and a target maximum of two admissions per second. These are distinct from raw pixel cache limits and total process RSS.
+
+The review view may keep reduced originals, JPEGs and annotations after active cache eviction. These are never used to answer requests. Stored regions are keyed by camera, frame, admission and region. The live result stays immutable. Polling is manual while idle and uses the separate history allowance. Switching storage takes a new run. Exports and recorded scripted lessons persist locally and need disk space. Review thumbnails, history and exports are outside the experimental memory metric.
+
+### Communication accounting
+
+The optional trace stores typed JSON and measurements at the HTTP boundary. Local health and diagnostic reads are separate from the live and historical POST ledgers. For each exchange count confirmed request body and response body once. JPEG plus serialized metadata plus multipart framing equals the offered upload. A missing status cannot confirm transfer. A server rejection can still cost bytes. A response carrying a decision includes that decision in the response length. An idle poll without an assigned frame stays in the session totals. Historical messages join a frame only when its entire camera, frame and admission key matches.
+
+The event view is completed-transaction playback with a manual refresh. Timings use the camera monotonic clock relative to admission. Local HTTP duration includes processing. The emulator adds serialization and propagation waits. An offered body and a blocked upload do not establish successful transfer. See the [operator manual](USER_MANUAL.md) for the optional loopback inspection procedure.
+
+The 0.5/1/2/5 Mbps presets with RTT 150/80/20/20 ms are demonstration choices. Each uses 5 Mbps down. The default live deadline is 1,000 ms, live allowance 600,000 B and history allowance 500,000 B. These settings do not replace the study configurations.
+
 ## v1.0.0 runtime boundary
 
 The [release checklist](RELEASE_CHECKLIST.md) freezes the fourteen capabilities through Phase 5. The defaults remain 127.0.0.1 on 8000 and 8501. The launcher resolves the repository root from its own path and passes a process-local EDGEVISION_PORT to the dashboard for an optional alternative API port. It checks for a Python 3.12 project environment, files and distinct free ports before spawning processes. The existing detector verifies the weight digest, CUDA tensors and warm-up. The supervisor checks the returned worker PID against its own process tree and waits for Streamlit health before browser opening. Ctrl+C allows child shutdown before a bounded fallback on owned processes.

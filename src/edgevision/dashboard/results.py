@@ -134,6 +134,8 @@ def detail(sample,polls=()):
             legend()
         else:
             st.info("Mapping was disabled for this transaction.")
+        st.caption("Diagonal stripes mark an inconclusive inspection. Purple inner borders mark regions queued at acknowledgement. "
+                   "The requested-regions tab shows the individual outcomes.")
         st.caption("Candidate completion measures inspections. A recovered prediction still needs an independent label to verify it.")
     with tabs[3]:
         if t["frame"].get("motion_grid") is None:

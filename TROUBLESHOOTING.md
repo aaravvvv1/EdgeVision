@@ -1,5 +1,18 @@
 # Troubleshooting on Windows
 
+## Upload and presentation checks
+
+- **Image rejected.** Use a nonempty, matching still JPG/JPEG, PNG or WebP below the documented limits. Animated WebP and mismatched extensions are rejected. Use Clear Image before retrying. The active filename and dimensions remain visible when the drop zone resets.
+- **Missing video preview.** Browser and OpenCV decoding can differ. Check the first decoded frame. Try an authorized short H.264 MP4 with valid duration, rate and frame count. A corrupt clip may stop partway. Completed samples remain reviewable.
+- **No savings percentage.** Both transmissions must finish on time. On bus.jpg try Fast Network. A zero-byte refusal is a failure. Open Network Communication for confirmed costs.
+- **Waiting or old settings.** Let the in-flight call finish. Read Applied on the selected sample. Method, retention and stride changes need Replay. Stop before refresh. Refresh loses volatile records. Saved lessons are labeled separately.
+- **No historical revision.** Use a fresh short run with deferral on. Poll immediately when idle. Check status and session allowance. An empty poll has no frame association. Scripted D and E show success and expiry separately.
+- **No AVI.** Use Prepare annotated video after stopping. Check write access and free space. Open the downloaded file in a local MJPEG-capable player. Keep CSV and JSON when the codec is unavailable.
+- **Missing studies.** Restore both private evidence directories and run the checksum verifier. Avoid editing inventories. Use [Recovery](RECOVERY.md).
+- **Unexpected shutdown.** After confirming all owned processes have stopped, inspect runs/final-ui/tmp for stranded private decoder files. Preserve user inputs and measured evidence.
+
+## Launcher and saved replay lab
+
 | Symptom | Action |
 | --- | --- |
 | Missing .venv, imports or incompatible packages | Run the four-list comparison and pip check in [Installation](INSTALLATION_GUIDE.md). Confirm 64-bit Python 3.12 and the project interpreter. Do not install globally. |

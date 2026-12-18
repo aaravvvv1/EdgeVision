@@ -45,3 +45,13 @@ def test_comparison():
     assert Image.open(BytesIO(montage(samples))).size==(1280,920)
     samples[0].report["client_timely"]=False
     assert all(r["fewer_B_vs_B0_pct"] is None for r in comparison(samples))
+
+def test_map_aligns_with_downscaled_camera_review():
+    from edgevision.camera.maps import overlay
+    t = dict(frame=dict(camera_id="cam-a",frame_id=0,original_size=(1600,800),motion_grid=None),
+             config=dict(settings=dict(accept=.5)),
+             result=dict(regions=[dict(roi_id="r1",state="recovered",rect=[1200,400,1500,600])]),
+             retention=dict(queued=["r1"]))
+    image = overlay(Image.new("RGB",(800,400)),t)
+    assert image.getpixel((603,250))==(147,51,234)
+    assert image.getpixel((550,250))==image.getpixel((200,200))

@@ -66,7 +66,8 @@ def historical(run):
     if st.button("Poll historical queue",type="primary",disabled=len(run.polls)>=64):
         try:
             run.recover()
-        except (ValueError,KeyError):
+            st.rerun()
+        except (ValueError,KeyError,TimeoutError):
             st.error("Historical reply failed the identity or format checks.")
     if run.polls:
         poll = run.polls[-1]

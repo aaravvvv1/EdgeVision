@@ -24,20 +24,30 @@ def overlay(original, report, motion=False):
     draw.rectangle((0,0,w,h), fill=(54,66,86,145))
     layers = records(report)["layers"]
     occupied = []
+    source_size = report["frame"].get("original_size",original.size)
+    queued = report.get("retention",{}).get("queued",[])
     for item in layers:
         if item["state"]=="budget_skipped" and item.get("detail")=="request limit":
             item["state"] = "request_limit"
         color = COLORS[item["state"]]
-        rect = [round(v*base.size[i%2]/original.size[i%2]) for i,v in enumerate(item["rect"])]
+        rect = [round(v*base.size[i%2]/source_size[i%2]) for i,v in enumerate(item["rect"])]
         draw.rectangle(rect, outline=color, width=3, fill=color+"42")
+        left,top,right,bottom = rect
+        if item["state"] == "inconclusive":
+            for x in range(left-(bottom-top),right,10):
+                draw.line((max(left,x),top+max(0,left-x),
+                           min(right,x+bottom-top),min(bottom,top+right-x)),fill="#ffffff93")
+        if item.get("roi_id") in queued and min(right-left,bottom-top)>8:
+            draw.rectangle((left+3,top+3,right-3,bottom-3),outline="#9333ea",width=3)
         if item["state"] == "accepted_preview":
             continue
         label = item["label"] if len(layers) > 6 else item["label"] + " " + item["state"].replace("_"," ")
-        x = max(0,min(rect[0],w-int(draw.textlength(label,font=font(14)))-10))
+        width = int(draw.textlength(label,font=font(14)))+10
+        x = max(0,min(rect[0],w-width))
         y = max(0,min(h-22,rect[1]))
-        if any(abs(x-a)<38 and abs(y-b)<22 for a,b in occupied):
+        if any(x<end and x+width>start and abs(y-b)<22 for start,end,b in occupied):
             continue
-        occupied.append((x,y))
+        occupied.append((x,x+width,y))
         draw.rectangle((x,y,x+draw.textlength(label,font=font(14))+8,y+21), fill="#101929")
         draw.text((x+4,y), label, fill="white", font=font(14))
     sheet = Image.new("RGB", (max(620,w),h+140), "#101929")

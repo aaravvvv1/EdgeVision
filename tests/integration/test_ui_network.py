@@ -42,3 +42,12 @@ def test_history_messages(tmp_path,monkeypatch):
     assert record["exact_pixels"] and not record["original_available"]
     assert any(r["endpoint"]=="/deferred/crops" and r["jpeg_B"]>0 for r in rows)
     assert any(r["endpoint"].startswith("/history/") for r in rows)
+
+def test_cross_camera_poll_excluded():
+    from edgevision.dashboard.protocol import exchanges
+    key = dict(camera_id="cam-a",frame_id=3,admitted_ns=1000)
+    t = dict(frame=key,events=[])
+    poll = dict(key,events=[dict(path="/deferred/poll")])
+    assert exchanges(t,[poll])==poll["events"]
+    for change in (dict(camera_id="cam-b"),dict(frame_id=4),dict(admitted_ns=1001)):
+        assert not exchanges(t,[dict(poll,**change)])

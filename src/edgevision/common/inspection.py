@@ -4,9 +4,9 @@ from collections import Counter
 
 COLORS = {
     "request_limit":"#8E4C25",
-    "not_assessed": "#5b6474", "accepted_preview": "#00afab", "requested": "#fcd34d",
-    "recovered": "#2563eb", "inconclusive": "#a78bfa", "budget_skipped": "#f97316",
-    "deadline_skipped": "#e11d48", "expired": "#92400e", "processing_error": "#c026d3",
+    "not_assessed": "#5b6474", "accepted_preview": "#00afab", "requested": "#2677db",
+    "recovered": "#168440", "inconclusive": "#a78bfa", "budget_skipped": "#f97316",
+    "deadline_skipped": "#e4a120", "expired": "#bf2740", "processing_error": "#c026d3",
     "communication_error": "#7f1d1d",
 }
 

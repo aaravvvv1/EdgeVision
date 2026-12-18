@@ -4,7 +4,7 @@ Use a local, non-synced folder on a trusted laptop. The checked environment runs
 
 ## 1. Get the source
 
-Sign in to GitHub with an account authorized for the private repository. Use Git Credential Manager when prompted. Keep tokens out of commands. The remote contains phase-5. Until approval use the local bundle instructions in [Recovery](RECOVERY.md) for v1.0.0. After an approved main update use the following in PowerShell.
+Sign in to GitHub with an account authorized for the private repository. Use Git Credential Manager when prompted. Keep tokens out of commands. The remote includes the accepted phase-6 checkpoint. The six-page candidate is on the local final-ui branch. Until approval use the local bundle instructions in [Recovery](RECOVERY.md) for v1.0.0. After an approved main update use the following in PowerShell.
 
 ```powershell
 git clone https://github.com/aaravvvv1/EdgeVision.git
@@ -47,7 +47,9 @@ if (!(Test-Path models\yolo11n.pt)) {
 if ((Get-FileHash models\yolo11n.pt).Hash -ne '0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1') { throw 'Unexpected checkpoint' }
 ```
 
-For a still image select the packaged bus.jpg. For video put your own authorized, locally decodable MP4 in data/raw. To repeat the reviewed Ultralytics example where authorized, use this optional download. The file name is local and the clip shows pedestrians. Keep it out of Git.
+For a still image select the packaged bus.jpg. The installed wheels already include the Pillow decoder, OpenCV video backend and Streamlit controls. No further installation is needed for the redesign. Upload authorized files directly from disk using Image Analysis or Video Analysis. For the sample shortcut use data/raw/traffic.mp4. Keep personal uploads out of the source tree.
+
+Optional environment settings apply before starting the launcher. Defaults are EDGEVISION_IMAGE_MB=20 and EDGEVISION_VIDEO_MB=100 (MiB), EDGEVISION_VIDEO_SECONDS=300 and EDGEVISION_PIXELS=20000000. Use positive integers and keep the limits conservative. The dashboard uses local session memory and the Windows user must be able to write runs/final-ui/tmp. The sample export requires an available MJPEG writer. Research Results requires the matching private runs/tables, runs/figures and runs/phase5 directories, including the inventories. To repeat the reviewed Ultralytics example where authorized, use this optional download. The file name is local and the clip shows pedestrians. Keep it out of Git.
 
 ```powershell
 if (!(Test-Path data\raw\traffic.mp4)) {

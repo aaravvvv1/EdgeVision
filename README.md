@@ -14,7 +14,9 @@ For a new checkout follow [Installation and asset checks](INSTALLATION_GUIDE.md)
 .\.venv\Scripts\python.exe scripts\launch.py
 ```
 
-Wait for [Streamlit](http://127.0.0.1:8501). Choose **Faculty demo → D → Run scenario** to see a scripted test card survive eviction. Choose **Live replay → traffic.mp4 → P → Start** for actual CUDA inference. Stop both services with Ctrl+C in the launching terminal. Use [the manual](USER_MANUAL.md), [faculty workflow](FACULTY_DEMO.md) and [troubleshooting](TROUBLESHOOTING.md).
+Wait for [Streamlit](http://127.0.0.1:8501). Use **Image Analysis → Use sample image → Fast Network → Analyze Image** for actual CUDA inference, then **Compare Transmission Methods**. Inspect the completed HTTP exchange in **Network Communication**. Use **Video Analysis** for sequential samples and history. **Project Demonstration → D → Run Demonstration** shows a scripted example of retention after eviction. **Research Results** opens the checksum-verified studies.
+
+The candidate is local on `final-ui`, based on the accepted Phase 6 checkpoint. See the [seven-minute script](FACULTY_PRESENTATION_SCRIPT.md) and [team plan](TEAM_PRESENTATION_PLAN.md). Stop both services with Ctrl+C in the launching terminal. Use [the manual](USER_MANUAL.md), [faculty workflow](FACULTY_DEMO.md) and [troubleshooting](TROUBLESHOOTING.md).
 
 ## Verify
 
@@ -31,7 +33,7 @@ $env:PYTHONPATH = 'src'
 .\.venv\Scripts\python.exe -m edgevision.camera.camera --input data/raw/traffic.mp4 --variant all --limit 3 --stride 15 --up 2 --down 5 --rtt 20 --deadline 1000
 ```
 
-Refresh saved evidence and select a new record under **Baselines**. Timing and requests can vary. To check the existing private study without overwriting results use `.\.venv\Scripts\python.exe scripts\verify_evidence.py` on the measurement laptop.
+Use **Video Analysis → Open saved replay lab**. Refresh saved evidence and select a new record under **Baselines**. Timing and requests can vary. To check the existing private study without overwriting results use `.\.venv\Scripts\python.exe scripts\verify_evidence.py` on the measurement laptop.
 
 ## Study and release
 
@@ -47,8 +49,9 @@ FIFO produced 100 live gains versus adaptive P's 43 in the original comparison. 
 | --- | --- |
 | src/edgevision/common | Typed contracts, geometry, accounting and emulation |
 | src/edgevision/camera and server | Local replay, bounded storage, scheduling, inference and fusion |
-| src/edgevision/dashboard | Streamlit, session worker and scripted lessons |
+| src/edgevision/dashboard | Six Streamlit pages, media validation, camera worker, transaction playback and scripted lessons |
 | src/edgevision/evaluation and followup | Separate Phase 4 and Phase 5 measurement and analysis |
+| runs/final-ui (private) | Browser captures, verified downloads, scripted records and workload summary |
 | configs, scripts, tests | Settings, Windows entry points, checks and regression tests |
 | requirements*.txt, .streamlit | Four dependency lists and local dashboard configuration |
 | docs, data, models, runs, .venv | Private originals, inputs and manifests, weights, evidence and environment. Local only. |

@@ -1,5 +1,14 @@
 # EdgeVision viva guide
 
+## Questions at the six-page dashboard
+
+- **Where does YOLO run?** A separate FastAPI process loads the frozen checkpoint once. The Streamlit process represents the camera and the viewer. Both processes use the same laptop. A, B, C, D and E use a separate scripted loopback fixture.
+- **Who initiates an inspection?** The camera initiates HTTP. The server returns coordinates in a reply. The camera checks identity before serving exact pixels. For history the camera polls when idle.
+- **What does the arrow prove?** It replays measured application messages from a completed exchange. It cannot establish packet overhead or WAN performance. An upload blocked before dispatch has no confirmed response.
+- **What is a recovery?** The UI reports a model outcome. Only matching independent annotations can establish genuine gains. A single still has no temporal motion.
+- **What must stay unchanged?** The live result is finalized before history. D compares exact stored pixels, verifies identity and fetches the live result again. E allows expiry. A later frame is ineligible.
+- **Which limitations matter?** FIFO won the original live gain comparison. Motion contributed little. Selective storage increased historical traffic and delay. See [measured tables](FINAL_RESULTS.md) and [script](FACULTY_PRESENTATION_SCRIPT.md).
+
 ## Three speakers
 
 1. The camera lead explains why full JPEG transfer is expensive. Demonstrate a 480-pixel preview and the padded crop. In D the original rectangle [140, 84, 660, 396) has 520 × 312 pixels. Multiplying by three BGR channels gives 486,720 retained bytes. The transmitted JPEG and control messages have different sizes.

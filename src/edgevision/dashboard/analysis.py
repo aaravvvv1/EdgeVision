@@ -32,7 +32,7 @@ def shrink(image, side=960):
     return jpeg(image,90)
 
 
-def capture(client, pixels, options, mode, stamp=0, video=False):
+def capture(client, pixels, options, mode, stamp=0, video=False, original=None):
     options.apply(client)
     report,media = client.run(pixels,mode,stamp,options.side,options.quality)
     report["source_pixels_sha256"] = sha256(memoryview(pixels)).hexdigest()
@@ -45,7 +45,9 @@ def capture(client, pixels, options, mode, stamp=0, video=False):
     for key,(_,_,roi) in client.history.store.items.items():
         if key[2]==report["frame"]["admitted_ns"]:
             media["retained_"+key[-1]] = shrink(roi,320)
-    if video:
+    if original is not None:
+        media["original"] = original
+    elif video:
         media["original"] = shrink(pixels)
     else:
         media["original"] = cv2.imencode(".png",pixels)[1].tobytes()
@@ -60,9 +62,8 @@ def analyze(pixels, options, compare=False, port=None, progress=None):
         for i, mode in enumerate(modes):
             if progress:
                 progress(i/len(modes),text=f"Sending {mode} · {i+1} of {len(modes)}")
-            sample = capture(client,pixels,options,mode)
-            if records:
-                sample.media["original"] = records[0].media["original"]
+            original = records[0].media["original"] if records else None
+            sample = capture(client,pixels,options,mode,original=original)
             records.append(sample)
     finally:
         client.http.close()

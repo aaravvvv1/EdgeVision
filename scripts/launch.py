@@ -17,6 +17,7 @@ def preflight(ports):
     if Path(sys.prefix).resolve() != (ROOT / ".venv").resolve() or sys.version_info[:2] != (3, 12):
         raise RuntimeError(r"Use .\.venv\Scripts\python.exe from a Python 3.12 environment.")
     for name in ("src/edgevision/server/server.py", "src/edgevision/dashboard/app.py",
+                 "src/edgevision/dashboard/request.svg", "src/edgevision/dashboard/theme.css",
                  "models/yolo11n.pt", ".streamlit/config.toml"):
         if not (ROOT / name).is_file():
             raise RuntimeError(f"Missing {name}. See INSTALLATION_GUIDE.md.")

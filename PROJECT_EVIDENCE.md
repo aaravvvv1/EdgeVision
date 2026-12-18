@@ -1,5 +1,49 @@
 # Evidence index
 
+## Final application · 18 December 2026
+
+These local links are excluded from Git. The following are functional checks with authorized sample media, separate from held-out measurements. The recording directory contains the browser exports from the full verified journey. Additional screenshots can come from repeat runs with different timing.
+
+| Evidence | Open locally |
+| --- | --- |
+| Entry and image | [Home](runs/final-ui/screens/Home.png), [upload](runs/final-ui/screens/Image.png), [result](runs/final-ui/screens/ImageResult.png), [map](runs/final-ui/screens/Map.png), [four methods](runs/final-ui/screens/FourMethods.png), [comparison CSV](runs/final-ui/verified/comparison.csv), [raw records](runs/final-ui/verified/comparison.json) |
+| HTTP | [Network](runs/final-ui/screens/Network.png), [inspector](runs/final-ui/screens/Inspector.png), [crop](runs/final-ui/screens/Crop.png), [messages](runs/final-ui/verified/communication.csv), [transaction](runs/final-ui/verified/transaction.json), [flow](runs/final-ui/verified/transaction.png) |
+| Video | [upload](runs/final-ui/screens/Video.png), [summary](runs/final-ui/screens/VideoResult.png), [motion](runs/final-ui/screens/Motion.png), [revision](runs/final-ui/screens/Historical.png), [frame CSV](runs/final-ui/verified/frames.csv), [JSON](runs/final-ui/verified/video.json), [sampled AVI](runs/final-ui/verified/edgevision-samples.avi) |
+| Scripted lessons | [cards](runs/final-ui/screens/Project.png), [A](runs/final-ui/screens/A.png), [B](runs/final-ui/screens/B.png), [C](runs/final-ui/screens/C.png), [D](runs/final-ui/screens/D.png), [storage](runs/final-ui/screens/D-retention.png), [historical POST](runs/final-ui/screens/HistoricalHTTP.png), [E](runs/final-ui/screens/E.png), [records](runs/final-ui/faculty) |
+| Verified studies | [Phase 4](runs/final-ui/screens/Research.png), [Phase 5](runs/final-ui/screens/Phase5.png), [live graph](runs/final-ui/screens/Graph-Live.png), [history graph](runs/final-ui/screens/Graph-Historical.png) |
+| Reliability | [Seven-mode run](runs/final-ui/workload.json), [procedure](runs/final-ui/workload.py), [acceptance and limitations](RELEASE_CHECKLIST.md) |
+
+### Reading the recorded examples
+
+**Image.** The packaged 137,419-byte 810 × 1080 bus.jpg ran through the HTTP camera using the frozen CUDA model. P alone took 289.28 ms, with five predictions, one inspected region and one unresolved candidate. Rectangle [644, 811, 810, 895) produced a contained same-class edge fragment. No qualifying new detection survived fusion. The temporal grid was absent.
+
+The fresh comparison used identical decoded pixel hashes, 5 Mbps each way, 20 ms RTT and a 1,000 ms deadline. Each row was timely. All JPEG sizes refer to the transmitted encodings, which can exceed the size of the original disk file.
+
+| Mode | JPEG B | POST B both ways | Predictions | Inspected | End to end ms | Fewer B vs B0 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| B0 | 329855 | 331230 | 5 | 0 | 618.90 | reference |
+| B1 | 27953 | 29341 | 5 | 0 | 116.38 | 91.14% |
+| B2 | 38528 | 40697 | 5 | 1 | 185.32 | 87.71% |
+| P | 38528 | 40695 | 5 | 1 | 188.35 | 87.71% |
+
+P sent 28,687 B in /frames (27,953 JPEG, 441 metadata, 293 framing) and received 282 B. /crops sent 11,053 B (10,575 JPEG, 185 metadata, 293 framing) and received 673 B. Both returned HTTP 200. The /results read cost 3,605 B separately. In the [slower comparison](runs/final-ui/downloads/comparison.csv), B0 could not fit its upload in time at 2 Mbps. Its zero confirmed bytes give no valid savings comparison.
+
+**Video.** The 62-frame 640 × 360 traffic.mp4 source reported 30 fps. Sixteen samples at stride 4 generated 15 motion grids. Two admissions used 0.5 Mbps up with 150 ms RTT and fourteen used 5 Mbps with 20 ms RTT. All sixteen delivered on time at 1.64 admissions/s. The 60 inspected candidates included six model recoveries. None of the inspected candidates carried a motion trigger in this run. There were 407 unresolved candidates across samples, including inconclusive inspections. The separate seven-mode run did inspect motion proposals.
+
+The browser video used 311,201 live B and 13,974 historical B including 4,214 B for the successful idle exchange. Frame 0, r0 returned revision 1 with status recovered. Review the recorded detections separately from ground truth. OpenCV read all 16 downloaded MJPEG frames at 960 × 576 and 2 fps, then reached EOF. The two downloaded research PNGs matched their source files exactly. All 25 browser captures were decoded or checked with Pillow.
+
+### Scripted case log
+
+| Case | Live B | Historical B | Result |
+| --- | ---: | ---: | --- |
+| A | 40630 | 0 | One recovered live prediction |
+| B | 10438 | 0 | Data allowance prevented grant |
+| C | 10438 | 31735 | Time refusal then recovered revision 1 with original present |
+| D | 10438 | 31735 | Time refusal then recovered revision 1 after full-frame eviction |
+| E | 10438 | 675 | Expired revision 1, no historical crop, idle poll charged to session |
+
+All five live snapshots matched their post-run reads. D verified the identity and exact pixel equality of the 486,720-byte retained slice from a 1,152,000-byte original before polling. The historical crop POST request body was 29,837 B. Raw storage and JPEG message cost have different units of comparison.
+
 ## Final software validation · separate from the research samples
 
 - [Release checks](RELEASE_CHECKLIST.md), [ten-minute raw log](runs/phase6/soak-1797523837204089400.jsonl) and [summary](runs/phase6/soak-summary.json). One line per attempt. Resources are sampled after work. The generator is [validate_release.py](scripts/validate_release.py).

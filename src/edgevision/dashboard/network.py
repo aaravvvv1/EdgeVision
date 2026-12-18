@@ -21,7 +21,8 @@ def recorded():
         sources["Video"] = (video.samples.copy(),video.polls.copy(),[])
     demo = state.get("lesson")
     if demo:
-        t = demo["report"]
+        # Older and current lesson files mark the outer record, unlike upload samples.
+        t = dict(demo["report"],synthetic=True)
         files = scenarios.FOLDER.glob(t["frame"]["camera_id"]+"-*.jpg")
         media = {p.stem.rsplit("-",1)[1]:p.read_bytes() for p in files}
         from .analysis import shrink
@@ -76,7 +77,7 @@ def player(rows,identity):
                 format_func=lambda i:f'{i+1} · {rows[i]["sender"]} · {rows[i]["message"]}',label_visibility="collapsed")
             if choice!=state.position:
                 state.position = choice
-                st.rerun(scope="fragment")
+                st.rerun()
         else:
             c.caption(f"Message {state.position+1} of {len(rows)} · playback speed is illustrative")
         with st.expander("HTTP transaction inspector",expanded=not state.playing):
@@ -106,10 +107,19 @@ def page(server):
     c.button("Refresh records",icon=":material/refresh:")
     sample = samples[i]
     t = sample.report
+    if not t["synthetic"]:
+        cam = t["camera"]
+        st.caption(f'Camera cache at capture · {cam["original_bytes"]:,} B originals · '
+                   f'{cam["retained_bytes"]:,} B selected pixels. Current server queue · {server.get("jobs","—")} jobs.')
     if t["synthetic"]:
         st.warning("Scripted test card · separate local CPU fixture · genuine HTTP. No YOLO inference in this transaction.")
     rows = messages(t,polls,diagnostics)
+    if not rows:
+        st.warning(t.get("error") or "No confirmed exchanges for this frame.")
     stats = totals(rows)
+    idle_bytes = sum(p.get("bytes",0) for p in polls if "frame_id" not in p)
+    if idle_bytes:
+        st.caption(f"Session polls without a frame grant · {idle_bytes:,} B extra. See the polling records in networking statistics.")
     if stats["live_B"]!=t["total"]:
         st.error("Incomplete accounting. Inspect the recorded events.")
     cols = st.columns(4)
@@ -138,6 +148,7 @@ def page(server):
         history_session_B=sum(p.get("bytes",0) for p in polls)+sum(s.report.get("retention",{}).get("bytes",0) for s in samples))
     # Upload/download keys in the metrics row refer to live traffic alone.
     metrics["post_totals"] = stats
+    metrics["unassigned_poll_B"] = idle_bytes
     with st.expander("Processing steps and networking statistics"):
         st.write("Current main API", "Connected" if server else "Offline","· queued jobs",server.get("jobs","—"))
         for line in stages(t,polls):
@@ -150,10 +161,15 @@ def page(server):
     with st.expander("Compare camera and server information"):
         left,right = st.columns(2)
         left.image(sample.media["original"],caption="Camera only · saved original view",width="stretch")
+        left.image(sample.media["preview"],caption="Prepared JPEG · camera",width="stretch")
         if any(e["path"]=="/frames" and e.get("status")==200 for e in t["events"]):
             right.image(sample.media["preview"],caption="Received JPEG",width="stretch")
             right.image(draw(sample,"initial"),caption="Initial boxes on a camera-side rendering",width="stretch")
+            if "delivered" in t:
+                right.image(draw(sample),caption="Final boxes on a camera-side rendering",width="stretch")
         for name,data in sample.media.items():
+            if name.startswith("r") and name[1:].isdigit():
+                left.image(data,caption=f"{name} · camera crop")
             if name.startswith("retained_"):
                 left.image(data,caption=name+" · recorded thumbnail at acknowledgement")
             if any(e.get("roi_id")==name and e.get("jpeg") and e.get("status")==200 for e in t["events"]):

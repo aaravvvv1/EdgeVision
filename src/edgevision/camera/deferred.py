@@ -140,6 +140,8 @@ class HistoryClient:
             grant = FrameResponse.model_validate_json(json.dumps(answer["grant"]))
             if frame.camera_id != c.sequence.camera_id:
                 raise ValueError("wrong camera")
+            if getattr(c,"trace",False):
+                report.update(camera_id=frame.camera_id, admitted_ns=frame.admitted_ns)
             if self.mode=="region":
                 crop,image = self.store.serve(frame,grant,high)
             else:

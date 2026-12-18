@@ -19,9 +19,9 @@
 .system b{color:#09665d}.system small{display:block;color:#405970;font-size:12px;margin-top:14px}
 .wire{background:#103853;color:white;text-align:center;font-size:14px;padding:10px;border-radius:12px}.wire div{color:#61efcf;font-size:38px;line-height:1.1}
 .hero{background:linear-gradient(108deg,#0e2944,#103c53);border-radius:18px;padding:27px 32px;display:flex;align-items:center;gap:25px}
-.hero svg{width:34%;flex-shrink:0}.hero .eyebrow{color:#76e8d2}
-h1,.hero h1{letter-spacing:-1px!important;font-weight:740!important;font-size:32px!important;padding:6px 0!important}
-.hero h1{font-size:42px!important;color:white!important}
+.hero .illustration{width:34%;flex-shrink:0}.hero .eyebrow{color:#76e8d2}
+h1,h1 *, .hero h1{letter-spacing:-1px!important;font-weight:740!important;font-size:32px!important;padding:6px 0!important;margin:0!important}
+.hero h1{margin:6px 0!important;font-size:42px!important;color:white!important}
 .hero p,.intro{font-size:16px;line-height:1.55;color:#dcebf5;margin:4px 0}
 .intro{color:#425d72}
 h3{font-size:20px!important;letter-spacing:-.35px!important}
@@ -38,5 +38,14 @@ button[kind=primary]{min-height:46px;background:#06766a;border-color:#06766a}
 .flow i{color:#098875;font-style:normal}
 [data-testid=stCaptionContainer] p{color:#4a6074}
 [data-testid=stImage] img{border-radius:9px}
-@media(max-width:1100px){.block-container{padding:2rem 1.2rem}.hero svg{width:27%}.hero{padding:20px}.hero p{font-size:14px}}
-@media(max-width:820px){.hero svg{display:none}.block-container{padding-top:3rem}}
+@media(max-width:1100px){.block-container{padding:2rem 1.2rem}.hero .illustration{width:27%}.hero{padding:20px}.hero p{font-size:14px}}
+@media(max-width:820px){.hero .illustration{display:none}.block-container{padding-top:3rem}}
+
+[data-testid=stCaptionContainer], [data-testid=stCaptionContainer] *{color:#435e73!important}
+.st-key-workspace button[aria-pressed=true]{box-shadow:inset 4px 0 #078071}
+.hero .illustration{border-radius:12px}
+[data-testid=stMetricValue] *{font-size:clamp(16px,1.55vw,24px)!important}
+[data-testid=stMetricLabel] *{white-space:normal!important}
+
+.stCaption, .stCaption p, [data-testid=stImageCaption], [data-testid=stImageCaption] p{color:#435d73!important}
+[data-testid=stButton] button p{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
