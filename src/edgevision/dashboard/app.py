@@ -22,6 +22,9 @@ elif page == "Video Analysis" and st.session_state.get("review_mode"):
 elif page == "Image Analysis":
     from edgevision.dashboard import images
     images.page(server)
+elif page == "Video Analysis":
+    from edgevision.dashboard import videos
+    videos.page(server)
 else:
     st.title(page)
     st.info("Select a workspace to continue.")
