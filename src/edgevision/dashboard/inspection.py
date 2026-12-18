@@ -1,11 +1,10 @@
 """A camera-side review of live evidence and historical revisions."""
-import json
 
 from PIL import Image, ImageDraw
 import streamlit as st
 
 from . import scenarios
-from .scenarios import fixture_server, run, scene
+from .scenarios import scene
 from ..common.inspection import COLORS
 
 KEY = {
@@ -82,50 +81,45 @@ def draw(image,rect,label,color,boxes=()):
 
 
 
-LESSONS = {
-    "A": ("Selective recovery","A small detail is hard to read. Can the server request just that area?","crop_free"),
-    "B": ("Limited resources","The preview fits. Will the remaining data allowance cover a closer look?","speed"),
-    "C": ("Recover an earlier region","The link improves after the live deadline. Can we review the past?","history"),
-    "D": ("Keep only the region","A new frame replaces the original. Can the exact selected pixels survive?","layers"),
-    "E": ("Historical expiry","The evidence expires. Will the system reject a stale request?","timer_off"),
-}
-
-
 def faculty():
-    from .protocol import flat, messages
-    from .shell import heading, flow, action
-    heading("GUIDED LAB  /  SYNTHETIC","Project Demonstration",
-            "Scripted detector on a test card · real local HTTP exchanges · no detection accuracy claim.")
+    from .lessons import CASES, latest, run_example, visual_story
+    from .shell import heading, action
+    heading("CAMERA MEMORY  /  GUIDED CASES","Project Demonstration",
+            "Explore one road-camera decision at a time. Start with D to see what survives eviction.")
     app = st.session_state
-    choice = app.get("lesson_id","D")
-    left,right = st.columns([3,1])
-    with right:
-        go = st.button("Run Demonstration",type="primary",width="stretch")
-    with left:
-        st.markdown(f"**{choice} · {LESSONS[choice][0]}**  —  {LESSONS[choice][1]}")
-    for col,(letter,(name,problem,icon)) in zip(st.columns(5),LESSONS.items()):
-        with col:
-            if st.button(f"{letter} · {name}",icon=f":material/{icon}:",width="stretch",
-                         type="primary" if letter==choice else "secondary",help=problem):
-                app.lesson_id = letter
-                app.pop("lesson",None)
-                st.rerun()
-    if go:
-        try:
-            with st.spinner("Sending the test card to the scripted server…"), fixture_server() as port:
-                app.lesson = run(choice,port)
-                app.last_source = "Scripted demo"
-        except Exception as exc:
-            st.error(f"Lesson interrupted. {exc}")
+    left,right = st.columns([3,1],vertical_alignment="bottom")
+    choice = left.selectbox("Choose a situation",list(CASES),index=3,
+                            format_func=lambda k:f"{k} · {CASES[k][0]}")
+    fresh = right.button("Run Demonstration",type="primary",width="stretch")
+    st.markdown("**"+CASES[choice][1]+"**")
+    if app.get("lesson_id")!=choice:
+        app.pop("lesson",None)
+        app.lesson_id = choice
+    try:
+        if fresh:
+            with st.spinner("Running the controlled camera exchange…"):
+                app.lesson = run_example(choice)
+        elif not app.get("lesson"):
+            app.lesson = latest(choice)
+        record = app.lesson
+        if not record:
+            st.info("Press Run Demonstration to collect the first example.")
             return
-    record = app.get("lesson")
-    if not record:
-        files = sorted(scenarios.FOLDER.glob(choice+"-*.json"))
-        if not files:
-            st.info("Choose a card, then run the demonstration. D shows retention after eviction.")
-            return
-        record = app.lesson = json.loads(files[-1].read_text())
-        st.caption("Previously recorded example · run again for a fresh transaction.")
+        app.last_source = "Scripted demo"
+        st.caption("Fresh local exchange" if fresh else "Saved exchange · Run Demonstration repeats this case")
+        visual_story(record)
+        with st.expander("Advanced View · original synthetic test card and measured evidence"):
+            technical(record,choice)
+    except Exception as exc:
+        st.error(f"Lesson interrupted. Retry Run Demonstration. {type(exc).__name__}")
+        return
+    action("View Network Communication","Network Communication")
+    action("Try actual YOLO on an image","Image Analysis")
+
+
+def technical(record,choice):
+    from .protocol import flat, messages
+    from .shell import flow
     t = record["report"]
     result = t["result"]
     row = result["regions"][0]
@@ -187,5 +181,3 @@ def faculty():
         st.dataframe(flat(messages(t,[record["poll"]],record["diagnostics"])),hide_index=True)
         describe(t,row,[record["poll"]])
         st.json(record,expanded=False)
-    action("View Network Communication","Network Communication")
-    action("Try actual YOLO on an image","Image Analysis")

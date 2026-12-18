@@ -1,6 +1,5 @@
 """Navigation, system health and the two teaching diagrams."""
 from pathlib import Path
-from base64 import b64encode
 from html import escape
 import requests
 import streamlit as st
@@ -56,6 +55,9 @@ def navigation(server):
         st.html(f"""<div class="system"><div class="eyebrow">LOCAL SYSTEM</div>{rows}
             <small>{escape(d.get("device", "Check your launcher"))}</small></div>""")
         st.caption("Local HTTP · Emulated network")
+    if page!="Home" and "tour" in st.session_state:
+        from .tour import leave
+        leave()
     return page
 
 
@@ -69,29 +71,25 @@ def flow(items, title):
 
 
 def home(server):
-    artwork = b64encode(Path(__file__).with_name("request.svg").read_bytes()).decode("ascii")
-    st.html("""<section class="hero">
-    <div><div class="eyebrow">EDGE COMPUTING &nbsp; / &nbsp; OBJECT DETECTION</div>
-    <h1>EdgeVision</h1>
-    <p>EdgeVision reduces unnecessary image transmission between remote cameras and AI servers.
-    Instead of sending every high-resolution image, it sends compressed previews and selectively
-    requests clearer image regions. When communication resources are insufficient, the system
-    identifies unresolved regions and can retain and investigate them later.</p></div>
-    <img class="illustration" alt="Illustration of a small crop request" src="data:image/svg+xml;base64,%s"></section>""" % artwork)
+    from .teaching import road_problem, routes, backend
+    road_problem()
+    left,right = st.columns([1,2])
+    if left.button("Start Faculty Demo",type="primary",icon=":material/play_arrow:",width="stretch"):
+        st.session_state.tour = 0
+        st.rerun()
+    right.markdown("**5–7 minute guided presentation**  \nSee a real detection, follow the messages and explore what survives when a frame is replaced.")
     if not server:
-        st.warning("Detection server unavailable. Check the launcher and refresh. Guided lessons work offline.")
-        st.button("Start", disabled=True, help="Start the local service first.")
-    left,right = st.columns(2)
-    with left:
-        action("Analyze an Image","Image Analysis",True)
-    with right:
-        action("Analyze a Video","Video Analysis",True)
-    with st.container(border=True):
-        st.subheader("How it works")
-        flow(["CCTV camera","Compressed image","AI server","Region request","High-quality crop","Final result"],"LIVE")
-        flow(["Unresolved region","Selective camera-side retention","Network capacity restored","Historical recovery"],"LATER")
-        st.markdown("**YOLO detects objects.** EdgeVision decides what visual information should be transmitted, when it should be transmitted and which historical information should be retained.")
-    for col, page, label in zip(st.columns(3),list(PAGES)[3:],
-             ["View Network Communication","Start Project Demonstration","Explore Research Results"]):
-        with col:
-            action(label,page)
+        st.warning("Detection server unavailable. Check the launcher. Scripted lessons still work locally.")
+        st.button("Start",disabled=True)
+    routes()
+    st.markdown("**YOLO finds objects. EdgeVision decides which pixels to send and which to keep.** "
+                "If time runs out, the camera can keep just the uncertain patch. Even after the full image leaves memory, "
+                "that patch can support a later review without changing the first answer.")
+    with st.expander("Explore the application"):
+        for col,page,label in zip(st.columns(3),list(PAGES)[1:4],
+                                  ["Analyze an Image","Analyze a Video","View Network Communication"]):
+            with col:
+                action(label,page)
+        action("Start Project Demonstration","Faculty demo")
+        action("Explore Research Results","Research Results")
+    backend()

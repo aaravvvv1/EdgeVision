@@ -1,5 +1,13 @@
 # EdgeVision implementation plan
 
+## Faculty usability pass · 19 December 2026
+
+- [x] Preserve final-ui at 5a2cfbc and work separately on codex/faculty-demo.
+- [x] Explain the road example, camera-initiated exchanges and storage difference. Keep technical evidence expandable.
+- [x] Reuse the real image comparison, sampled video, scripted A–E and checksum-verified studies. Make the same D transaction span eviction and historical review.
+- [x] Check the full test suite, actual CUDA inference, browser presentation, refusals, evidence hashes and source boundaries. See [current verification](PROJECT_EVIDENCE.md).
+- [ ] Obtain separate owner approval before any publication, release or merge. No research rerun or change in academic scope.
+
 ## Final application milestone · 18 December 2026
 
 Accepted starting point be24b3f on phase-6. The full candidate is local on final-ui. No new research phase.

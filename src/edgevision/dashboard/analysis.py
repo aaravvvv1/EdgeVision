@@ -93,8 +93,14 @@ def measure(t):
 def comparison(samples):
     rows = [measure(s.report) for s in samples]
     base = next((r for r in rows if r["mode"]=="B0"),None)
-    for row in rows:
-        valid = base and base["timely"] and base["bytes"] and row["timely"]
+    def conditions(t):
+        return (t.get("source_pixels_sha256"), t["config"]["detector"].get("sha256"),
+                t["frame"]["policy"], t["encoding"])
+    reference = next((s.report for s in samples if s.report["frame"]["variant"]=="B0"),None)
+    for row,sample in zip(rows,samples):
+        valid = (base and base["timely"] and base["bytes"] and row["timely"]
+                 and reference.get("source_pixels_sha256")
+                 and conditions(reference)==conditions(sample.report))
         row["fewer_B_vs_B0_pct"] = round(100*(1-row["bytes"]/base["bytes"]),2) if valid else None
     return rows
 
@@ -136,7 +142,16 @@ def draw(sample, layer="final", selected=None, boxes=None):
     for b in boxes:
         rect = [round(n*(im.height/h if j%2 else im.width/w)) for j,n in enumerate(b["rect"])]
         color = "#135cd0" if "roi_id" in b or b.get("source","").startswith("r") else "#007966"
-        d.rectangle(rect,outline=color,width=max(2,size//6))
+        if selected:
+            # Keep the requested pixels clear, dim only the surrounding context.
+            patch = im.crop(rect)
+            im.paste(Image.blend(im,Image.new("RGB",im.size,"#092844"),.45))
+            im.paste(patch,rect[:2])
+            border = max(3,round(im.width*.013))
+            d.rectangle(rect,outline="#ffffff",width=border+3)
+            d.rectangle(rect,outline="#0075ff",width=border)
+        else:
+            d.rectangle(rect,outline=color,width=max(2,size//6))
         label = b.get("roi_id") or f'{b["label"]} {b["confidence"]:.0%}'
         width = int(d.textlength(label,font=face))+10
         x = max(0,min(im.width-width,rect[0]))

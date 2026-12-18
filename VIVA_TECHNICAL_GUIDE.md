@@ -1,5 +1,23 @@
 # EdgeVision viva guide
 
+## Explain the system from the first screen
+
+Open **Home → How the Backend Works**. For a six-minute rehearsal choose **Start Faculty Demo** and read the [speaking notes](FACULTY_PRESENTATION_SCRIPT.md). The paths below start in src/edgevision.
+
+| Faculty question | Simple explanation | Implementation |
+| --- | --- | --- |
+| What is running here? | Streamlit draws the pages. The camera is a program on this laptop. A separate FastAPI process loads the model. | dashboard/app.py, dashboard/images.py, dashboard/video_worker.py, server/server.py create_app |
+| What is an endpoint? | A named operation on the server. For example the camera posts a JPEG and a description to /frames. The response can ask for a crop. | camera/camera.py Client.run and server/server.py frames, crops |
+| Why keep the original? | JPEG compression loses detail. A requested rectangle must be cut from the correct original. Enlarging a preview cannot recreate lost pixels. | camera/frame_cache.py FrameCache.put/get and camera/encoding.py preview, jpeg, make_crop |
+| What does YOLO provide? | The frozen network predicts object classes, rectangles and confidence scores. A score is not independent proof. | server/detector.py Yolo.predict |
+| How is an area chosen? | Weak predictions and unexplained motion produce proposals. Scheduling considers cost and remaining time. The camera converts fractional coordinates to original pixel bounds. | server/candidate.py generate, server/scheduler.py schedule, common/geometry.py crop_pixels |
+| Why might a crop add nothing? | It may contain a duplicate or only part of an object. Initial and crop scores can be for different classes. | server/fusion.py restore and combine |
+| How can the old patch survive? | The camera copies a selected slice under the original identity before eviction. The original and the slice have separate storage limits. Exact equality is checked before JPEG transmission in case D. | camera/retention.py RegionStore.keep/serve and dashboard/scenarios.py run |
+| Who starts a later inspection? | The idle camera polls. The server replies with a matching grant. The camera sends an older crop if available. The new revision is separate. | camera/deferred.py HistoryClient.poll, server/deferred.py Archive.poll/finish |
+| Why does the animation pause? | It replays recorded application messages for teaching. A crossed link means a transfer is unconfirmed. Open Technical Mode to inspect the underlying evidence. | dashboard/protocol.py messages and dashboard/conversation.py playback |
+
+**Three evidence types.** The tour uses real YOLO on bus.jpg, scripted cases on a geometric fixture with road-photo illustrations, and independently annotated frozen studies. Never describe the road illustration as the pixels recovered by the scripted detector. The inspection map reports work performed, not complete coverage of people.
+
 ## Questions at the six-page dashboard
 
 - **Where does YOLO run?** A separate FastAPI process loads the frozen checkpoint once. The Streamlit process represents the camera and the viewer. Both processes use the same laptop. A, B, C, D and E use a separate scripted loopback fixture.

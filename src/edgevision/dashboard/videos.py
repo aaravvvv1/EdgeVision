@@ -11,6 +11,7 @@ from .analysis import measure, csv_bytes, draw
 from .results import panels, detail, download, transfer_summary
 from .settings import controls, STORES
 from .shell import heading, action
+from .walkthrough import sample_story, link_changes
 from .video_worker import VIDEO_MB, DURATION, Run, inspect_video, rates, export_video
 
 
@@ -44,7 +45,7 @@ def choose(active):
     if src:
         st.text(f"{src.name} · {len(src.data):,} B · {src.width} × {src.height} · "
                 f"{src.count/src.fps:.1f} s · {src.fps:.2f} fps · {src.count} reported frames")
-        with st.expander("Preview footage"):
+        with st.expander("Original video · Preview footage",expanded=not active and "video_run" not in state):
             if src.suffix==".mp4":
                 st.video(src.data)
             st.image(src.poster,caption="First decoded video frame",width="stretch")
@@ -81,7 +82,9 @@ def historical(run):
         a,b = st.columns(2)
         a.image(draw(s),caption="Original live result · saved camera view",width="stretch")
         b.image(draw(s,"history",boxes=p["detections"]),caption=f'Historical revision {p["revision"]} · {p["status"]}',width="stretch")
-        st.json(p,expanded=False)
+        sample_story(s,run.polls)
+        with st.expander("Technical record for this revision"):
+            st.json(p,expanded=False)
 
 
 def exports(run):
@@ -119,7 +122,7 @@ def page(server):
         reset()
         st.rerun()
     active = bool(run and run.active)
-    heading("CAMERA INPUT  /  SEQUENCE","Video Analysis","Follow sampled frames through the network. Change the link between admissions or before an idle poll.")
+    heading("CAMERA INPUT  /  SEQUENCE","Video Analysis","We inspect selected frames. Playback skips unsampled frames. A link change applies to the next sample or later review.")
     a,b = st.columns([1,1.2])
     with a:
         src = choose(active)
@@ -175,7 +178,9 @@ def page(server):
         net = f["policy"]["link"]
         st.caption(f'Applied · {f["variant"]} · source frame {s.report["source_index"]+1} · {f["source_timestamp_ms"]} ms · '
                    f'{net["up_mbps"]:g} ↑ / {net["down_mbps"]:g} ↓ Mbps · {net["rtt_ms"]:g} ms RTT · {f["policy"]["deadline_ms"]} ms deadline')
+        link_changes(samples)
         panels(s)
+        sample_story(s,run.polls)
         if not active:
             if run.options.deferred:
                 historical(run)

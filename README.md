@@ -14,9 +14,11 @@ For a new checkout follow [Installation and asset checks](INSTALLATION_GUIDE.md)
 .\.venv\Scripts\python.exe scripts\launch.py
 ```
 
-Wait for [Streamlit](http://127.0.0.1:8501). Use **Image Analysis → Use sample image → Fast Network → Analyze Image** for actual CUDA inference, then **Compare Transmission Methods**. Inspect the completed HTTP exchange in **Network Communication**. Use **Video Analysis** for sequential samples and history. **Project Demonstration → D → Run Demonstration** shows a scripted example of retention after eviction. **Research Results** opens the checksum-verified studies.
+Wait for [Streamlit](http://127.0.0.1:8501). Press **Home → Start Faculty Demo** for the guided presentation. Open **How the Backend Works** for the implementation walkthrough. [Browse the latest local screenshots](runs/faculty-ui/screens).
 
-The candidate is local on `final-ui`, based on the accepted Phase 6 checkpoint. See the [seven-minute script](FACULTY_PRESENTATION_SCRIPT.md) and [team plan](TEAM_PRESENTATION_PLAN.md). Stop both services with Ctrl+C in the launching terminal. Use [the manual](USER_MANUAL.md), [faculty workflow](FACULTY_DEMO.md) and [troubleshooting](TROUBLESHOOTING.md).
+For individual demonstrations use **Image Analysis → Use sample image → Fast Network → Analyze Image** for actual CUDA inference, then **Compare Transmission Methods**. Inspect the completed HTTP exchange in **Network Communication**. Use **Video Analysis** for sequential samples and history. **Project Demonstration → D → Run Demonstration** shows a scripted example of retention after eviction. **Research Results** opens the checksum-verified studies.
+
+This presentation branch is based on the preserved `final-ui` checkpoint at `5a2cfbc`. The existing backup covers that checkpoint. See the [six-minute script](FACULTY_PRESENTATION_SCRIPT.md) and [team plan](TEAM_PRESENTATION_PLAN.md). Stop both services with Ctrl+C in the launching terminal. Use [the manual](USER_MANUAL.md), [faculty workflow](FACULTY_DEMO.md) and [troubleshooting](TROUBLESHOOTING.md).
 
 ## Verify
 

@@ -1,5 +1,25 @@
 # Evidence index
 
+## Faculty usability verification · 19 December 2026
+
+Local Chrome screenshots at laptop scale are in [runs/faculty-ui/screens](runs/faculty-ui/screens). The [checksum list](runs/faculty-ui/screens-and-cases.sha256) covers 31 captures and the five selected scripted recordings. The original checkpoint set is unchanged. New scripted runs receive unique names in the existing local lesson folder. Measurements can vary slightly with timestamps and serialized lengths.
+
+| Walkthrough | Genuine browser captures |
+| --- | --- |
+| Home and teaching | [Home](runs/faculty-ui/screens/Home.png), [source guide](runs/faculty-ui/screens/Backend.png), [retention](runs/faculty-ui/screens/Tour-08.png), [historical review](runs/faculty-ui/screens/Tour-09.png), [findings](runs/faculty-ui/screens/Tour-10.png) |
+| Real uploads | [Six image stages](runs/faculty-ui/screens/Image.png), [comparison](runs/faculty-ui/screens/Comparison.png), [no request](runs/faculty-ui/screens/NoCrop.png), [blocked](runs/faculty-ui/screens/Blocked.png), [video](runs/faculty-ui/screens/Video.png), [history](runs/faculty-ui/screens/History.png) |
+| Conversation | [Request](runs/faculty-ui/screens/Network.png), [reply](runs/faculty-ui/screens/Reply.png), [crop](runs/faculty-ui/screens/Crop.png), [technical inspector](runs/faculty-ui/screens/Technical.png) |
+| Controlled cases | [A](runs/faculty-ui/screens/A.png), [B](runs/faculty-ui/screens/B.png), [C](runs/faculty-ui/screens/C.png), [D](runs/faculty-ui/screens/D.png), [eviction timeline](runs/faculty-ui/screens/D-Timeline.png), [E](runs/faculty-ui/screens/E.png) |
+| Studies | [Live](runs/faculty-ui/screens/LiveStudy.png), [historical](runs/faculty-ui/screens/HistoryStudy.png) |
+
+The real image example transferred 40,699 live bytes. The weak skateboard prediction and the person score in the crop represent different predictions. No additional accepted object resulted. The dynamic video run delivered 14 of 16 samples on time and returned a separate historical revision. These are engineering examples without accuracy labels.
+
+The latest A–E runs each kept the original live result unchanged. A recovered immediately. B refused on bytes. C recovered while the full frame was present. D recovered after eviction with exact pixels verified, 1,152,000 versus 486,720 stored bytes and 10,440 live versus 31,746 historical communication bytes. E expired and reported no substitute. Its 680 historical bytes include an idle poll. Confirmed POST sizes reconciled in both directions. Visual playback skips diagnostic GETs and keeps unassigned polls outside the frame total.
+
+The deterministic suite passed 176 tests in 57.21 seconds, with one separate GPU test in 14.55 seconds. The browser journey checked all ten stops, Previous and Finish, real uploads, changed link settings, the message animation direction, playback controls, all five fresh cases and both study views. No formal faculty comprehension study was performed.
+
+The existing input verifier checked 717 distinct paths across overlapping inventories. The 3,048 and 80 private files from the two backup layers matched their respective digests. No experiments were rerun. The existing backups correspond to final-ui and its predecessor, not this new presentation commit.
+
 ## Final application · 18 December 2026
 
 These local links are excluded from Git. The following are functional checks with authorized sample media, separate from held-out measurements. The recording directory contains the browser exports from the full verified journey. Additional screenshots can come from repeat runs with different timing.

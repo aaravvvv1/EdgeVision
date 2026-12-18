@@ -1,5 +1,13 @@
 # EdgeVision architecture
 
+## Faculty presentation layer · 19 December 2026
+
+The presentation branch starts at 5a2cfbc and keeps the existing camera, server, scheduler, retention, detector, protocol and studies intact. Home hosts a ten-stop presentation without a new service. dashboard/tour.py stores the four measured samples and controlled records in session state. Previous and Next reuse the same comparison and the same case D. Leaving clears presentation state. The standard upload pages continue to own their separate records.
+
+dashboard/teaching.py supplies the photo analogy and source guide. dashboard/walkthrough.py converts measured image and video data into stages and timelines. The image comparison requires matching source digest, detector digest, policy and encoding plus timely delivery before a percentage can be shown. dashboard/lessons.py reads the existing synthetic cases or invokes the original local fixture. Archived photographs cannot answer crop requests.
+
+dashboard/conversation.py narrates the confirmed messages from dashboard/protocol.py. A camera request or server reply determines the direction. A missing status produces a stationary warning. Polling supplies the later link conditions. Diagnostic reads and polls without frame grants remain available separately under Technical Mode. Traffic is measured in application bodies. Motion on screen has illustrative timing.
+
 ## Final application boundary · 18 December 2026
 
 The application layer on final-ui extends the Phase 6 implementation. The six primary pages replace the old top-level replay selector. Existing saved replay controls remain under Video Analysis. The frozen methods, endpoint contracts, experiment configurations and truth matching stay unchanged. The UI uses the camera Client with decision delivery and local tracing enabled. There is no second inference pipeline.

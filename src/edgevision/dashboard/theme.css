@@ -49,3 +49,53 @@ button[kind=primary]{min-height:46px;background:#06766a;border-color:#06766a}
 
 .stCaption, .stCaption p, [data-testid=stImageCaption], [data-testid=stImageCaption] p{color:#435d73!important}
 [data-testid=stButton] button p{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+
+/* Faculty presentation and recorded evidence */
+.ev-cover{background:#102e49;border-radius:18px;display:grid;grid-template-columns:1.18fr 1fr;overflow:hidden;align-items:stretch}
+.ev-cover>div:first-child{padding:32px;align-self:center}
+.ev-cover h1{font-size:clamp(25px,2.5vw,39px)!important;color:white!important;line-height:1.12;margin:10px 0!important}
+.ev-cover .eyebrow{color:#69e7cb}
+.ev-cover p{font-size:17px;line-height:1.5;color:#d5eaf5;margin:0}
+.ev-street{position:relative;min-height:180px;overflow:hidden;background:#0d3148}
+.ev-street img{position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 49%}
+.ev-street.focus span{position:absolute;inset:21% 61% 6% 6%;border:3px solid #55ffcb;box-shadow:0 0 0 800px #092a4144;border-radius:5px}
+.ev-street.patch img{transform:scale(2.15);transform-origin:7% 49%}
+.ev-routes,.ev-bars{background:white;border:1px solid #d7e5ec;border-radius:14px;padding:15px 22px}
+.ev-route{display:flex;gap:10px;align-items:center;margin:8px 0}
+.ev-route strong{width:116px;color:#113d55}
+.ev-route span{flex:1;border-radius:7px;background:#edf2f7;font-weight:600;text-align:center;padding:10px 4px;font-size:15px}
+.ev-route i{font-size:24px;font-style:normal;color:#63788c}
+.ev-route:last-child:not(:first-child) span,.ev-route:only-child span{color:#00574c;background:#dbf4ed}
+.ev-timeline{display:flex;gap:5px;flex-wrap:wrap}
+.ev-timeline>div{flex:1;min-width:130px;background:#fff;padding:14px;border-top:3px solid #2c6285;border-radius:0 0 10px 10px}
+.ev-timeline>div:last-child{background:#dcf4ee;border-color:#078478}
+.ev-timeline b{font-size:12px;letter-spacing:1px;color:#087469;display:block;margin-bottom:5px}
+.ev-timeline strong{font-size:17px}
+.ev-timeline p{margin:6px 0 0;color:#35526a;font-size:15px;line-height:1.4}
+.ev-bars>div{display:grid;grid-template-columns:minmax(120px,1.3fr) 3fr minmax(100px,1fr);align-items:center;gap:10px;padding:5px 0}
+.ev-bars span,.ev-bars i{display:block;height:14px;border-radius:3px;background:#e6eff4}
+.ev-bars i{background:#457296}
+.ev-bars>div:last-child i{background:#068473}
+.ev-bars b{text-align:right;font-variant-numeric:tabular-nums}
+.ev-empty{display:grid;place-items:center;text-align:center;background:#e6edf3;color:#40576a;min-height:170px;font-weight:650;padding:14px}
+@media(max-width:930px){.ev-cover{grid-template-columns:1fr}.ev-route{flex-wrap:wrap}.ev-route strong{width:100%}.ev-cover>div:first-child{padding:20px}}
+
+.ev-wire{display:grid;grid-template-columns:1fr 1.5fr 1fr;align-items:center;background:#fff;border:1px solid #dae5ed;border-radius:14px;padding:20px;gap:20px}
+.ev-wire>div{background:#edf4fa;padding:21px;border-radius:10px;color:#274c66;font-size:15px}
+.ev-wire>div.active{background:#10354e;color:#fff}
+.ev-wire strong{display:block;font-size:21px;margin:6px 0}
+.ev-wire small{font-weight:700;color:#087566;font-size:12px;letter-spacing:1px}
+.ev-wire .active small{color:#7aebd3}
+.ev-wire section{text-align:center;color:#455f72;font-size:14px}
+.ev-wire b{font-size:21px;color:#0a6861}
+.ev-track{height:3px;background:#a2cfc9;position:relative;margin:25px 0}
+.ev-track span{position:absolute;top:-18px;height:39px;width:50px;line-height:36px;font-size:30px;background:#06796f;color:white;border-radius:8px}
+.outbound span{right:0;animation:evsend 1.45s ease-out}
+.inbound span{left:0;animation:evreply 1.45s ease-out}
+.blocked span{left:calc(50% - 25px);background:#a23930}
+@keyframes evsend{from{right:calc(100% - 50px)}to{right:0}}
+@keyframes evreply{from{left:calc(100% - 50px)}to{left:0}}
+@media(prefers-reduced-motion:reduce){.ev-track span{animation:none}}
+.ev-speech{margin-top:12px;padding:17px 20px;background:#def3ef;border-radius:10px;font-size:19px}
+.ev-speech b{color:#056458}
+@media(max-width:900px){.ev-wire{padding:8px;gap:6px}.ev-wire>div{padding:8px;font-size:12px}.ev-wire strong,.ev-wire b{font-size:15px}}

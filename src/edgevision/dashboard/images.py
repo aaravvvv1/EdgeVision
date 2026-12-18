@@ -10,6 +10,7 @@ from .media import IMAGE_MB, decode_image
 from .results import panels, detail, download, transfer_summary, compare_view
 from .settings import controls
 from .shell import action, heading
+from .walkthrough import image_steps, METHODS
 
 
 def clear():
@@ -75,8 +76,11 @@ def page(server):
     else:
         idx = 0
     s = samples[idx]
-    st.subheader("Recorded result · "+s.report["frame"]["variant"])
-    panels(s)
+    mode = s.report["frame"]["variant"]
+    st.subheader(f"Recorded result · {mode} · {METHODS[mode]}")
+    image_steps(s)
+    with st.expander("Original, server input and final detections · enlarged"):
+        panels(s)
     with st.expander("Detection, region and inspection details"):
         detail(s)
     cols = st.columns(4)

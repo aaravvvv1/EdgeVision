@@ -9,7 +9,10 @@ from edgevision.dashboard.shell import navigation, home, health
 st.set_page_config(page_title="EdgeVision", page_icon=":material/center_focus_strong:", layout="wide")
 server = health()
 page = navigation(server)
-if page == "Home":
+if page == "Home" and "tour" in st.session_state:
+    from edgevision.dashboard.tour import present
+    present(server)
+elif page == "Home":
     home(server)
 elif page == "Faculty demo":
     from edgevision.dashboard.inspection import faculty

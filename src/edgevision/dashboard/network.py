@@ -4,7 +4,7 @@ from pathlib import Path
 import streamlit as st
 
 from .analysis import measure, csv_bytes, draw, png, Sample
-from .protocol import messages, flat, totals, route, ENDPOINTS, diagram, stages
+from .protocol import messages, flat, totals, ENDPOINTS, diagram, stages
 from .results import download
 from .shell import heading, action
 from .video_worker import rates
@@ -31,67 +31,24 @@ def recorded():
     return sources
 
 
-def player(rows,identity):
-    """Advance at a teaching cadence, independent of the recorded durations."""
-    state = st.session_state
-    if state.get("sequence") != identity:
-        state.sequence = identity
-        state.position = 0
-        state.playing = False
+def inspector(rows,identity):
     if not rows:
-        st.info("No messages match the selected type.")
+        st.caption("No confirmed exchange for this selection.")
         return
-
-    @st.fragment(run_every=1.4 if state.playing else None)
-    def step():
-        left,middle,right = st.columns([1.15,1.65,1.15])
-        with left:
-            st.markdown("#### :material/videocam: Camera client")
-            st.caption("Original frame cache · JPEG compression · motion · exact crops · retained pixels")
-        with right:
-            st.markdown("#### :material/dns: AI server")
-            st.caption("FastAPI · detection · proposals · scheduling · fusion · inspection ledger · queue")
-        if state.playing:
-            if state.position>=len(rows)-1:
-                state.playing = False
-                st.rerun()
-            state.position += 1
-        row = rows[state.position]
-        with middle:
-            arrow = ("⟶" if row["sender"]=="Camera" else "⟵") if row["status"] else "×"
-            size = f'{row["body_B"]:,} B' if row["body_B"] is not None else "unconfirmed"
-            st.html(f'<div class="wire"><strong>{row["message"]}</strong><div>{arrow}</div>'
-                    f'{row["method"]} {route(row["endpoint"])} · {size}</div>')
-        a,b,c = st.columns([1,1,3])
-        if a.button("Replay",icon=":material/replay:",width="stretch"):
-            state.position = 0
-            state.playing = True
-            st.rerun()
-        if b.button("Pause" if state.playing else "Play",width="stretch",disabled=len(rows)<2):
-            state.playing = not state.playing
-            if state.playing and state.position==len(rows)-1:
-                state.position = 0
-            st.rerun()
-        if not state.playing:
-            choice = c.selectbox("Inspect a message",range(len(rows)),index=state.position,
-                format_func=lambda i:f'{i+1} · {rows[i]["sender"]} · {rows[i]["message"]}',label_visibility="collapsed")
-            if choice!=state.position:
-                state.position = choice
-                st.rerun()
-        else:
-            c.caption(f"Message {state.position+1} of {len(rows)} · playback speed is illustrative")
-        with st.expander("HTTP transaction inspector",expanded=not state.playing):
-            st.code(f'{row["method"]} {row["endpoint"]}    HTTP {row["status"] or "unconfirmed"}')
-            st.caption(f'{row["sender"]} to {row["receiver"]} · {size} · {row["at_ms"]} ms after camera admission')
-            st.json(row["metadata"] if row["metadata"] is not None else {},expanded=1)
-            st.json(flat([row])[0],expanded=False)
-    step()
+    st.session_state.position = st.selectbox("Inspect a message",range(len(rows)),
+        key="inspect_"+str(identity),
+        format_func=lambda i:f'{i+1} · {rows[i]["sender"]} · {rows[i]["message"]}')
+    row = rows[st.session_state.position]
+    with st.expander("HTTP transaction inspector",expanded=True):
+        st.code(f'{row["method"]} {row["endpoint"]}    HTTP {row["status"] or "unconfirmed"}')
+        st.caption(f'{row["sender"]} to {row["receiver"]} · {row["body_B"]} B · {row["at_ms"]} ms after camera admission')
+        st.json(row["metadata"] if row["metadata"] is not None else {},expanded=1)
+        st.json(flat([row])[0],expanded=False)
 
 
 def page(server):
     heading("NETWORKING  /  HTTP","Network Communication","Transaction playback · completed exchanges only. Refresh to include newly completed video samples.")
-    st.caption("The software CCTV client initiates every request. A separate FastAPI process returns instructions in replies. "
-               "YOLO runs on the local GPU for real inputs. The link emulates bandwidth and RTT on localhost. No physical WAN performance was measured.")
+    from .conversation import playback
     sources = recorded()
     if not sources:
         st.info("Analyze an image or video, or run a guided demonstration to inspect a real exchange.")
@@ -107,12 +64,23 @@ def page(server):
     c.button("Refresh records",icon=":material/refresh:")
     sample = samples[i]
     t = sample.report
+    if t["synthetic"]:
+        st.warning("Scripted test card · genuine local messages with a controlled detector. No YOLO inference.")
+    run = st.session_state.get("video_run") if source=="Video" else None
+    st.markdown("**Visual Mode** · Recorded messages over an emulated connection")
+    playback(sample,polls,run.history_media if run else {})
+    if any("frame_id" not in p for p in polls):
+        st.caption("Polls without a frame grant appear in the session statistics in Technical Mode.")
+    with st.expander("Technical Mode · HTTP inspector, measurements and downloads"):
+        technical(server,sample,samples,polls,diagnostics,run,i)
+
+
+def technical(server,sample,samples,polls,diagnostics,run,i):
+    t = sample.report
     if not t["synthetic"]:
         cam = t["camera"]
         st.caption(f'Camera cache at capture · {cam["original_bytes"]:,} B originals · '
                    f'{cam["retained_bytes"]:,} B selected pixels. Current server queue · {server.get("jobs","—")} jobs.')
-    if t["synthetic"]:
-        st.warning("Scripted test card · separate local CPU fixture · genuine HTTP. No YOLO inference in this transaction.")
     rows = messages(t,polls,diagnostics)
     if not rows:
         st.warning(t.get("error") or "No confirmed exchanges for this frame.")
@@ -131,14 +99,13 @@ def page(server):
     with st.container(border=True):
         kind = st.selectbox("Message type",["All messages",*dict.fromkeys(r["message"] for r in rows)])
         filtered = [r for r in rows if kind=="All messages" or r["message"]==kind]
-        player(filtered,(t["frame"]["camera_id"],i,kind,len(rows)))
+        inspector(filtered,(t["frame"]["camera_id"],i,kind,len(rows)))
     st.subheader("Communication record")
     st.dataframe(flat(filtered),hide_index=True,width="stretch")
     st.caption("Times are milliseconds from admission at dispatch or observed reply. HTTP and included server durations appear once on the reply. "
                "JPEG, metadata and framing describe offered bodies. Blank body sizes have no confirmed transfer.")
     res = t.get("result",{})
     m = measure(t)
-    run = st.session_state.get("video_run") if source=="Video" else None
     timing = rates(samples,run.elapsed)[1] if run else None
     metrics = dict(**m,preview_transmissions=int(m["mode"]!="B0" and any(e["path"]=="/frames" and e.get("up") for e in t["events"])),
         crop_transmissions=sum(1 for e in t["events"] if e["path"]=="/crops" and e.get("up") and e.get("jpeg")),

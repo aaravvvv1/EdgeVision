@@ -25,7 +25,14 @@ def download(label,data,name,mime):
 
 def compare_view(samples):
     rows = comparison(samples)
+    from .walkthrough import compare_chart
     st.subheader("Transmission comparison")
+    compare_chart(samples)
+    with st.expander("Side-by-side predictions and detailed measurements"):
+        comparison_details(samples,rows)
+
+
+def comparison_details(samples,rows):
     cols = st.columns(len(rows))
     for col,sample,row in zip(cols,samples,rows):
         with col:

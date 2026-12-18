@@ -50,9 +50,12 @@ def live(hashes):
              f'Motion alone gained {df.loc["A1","gains"]:.0f}. P gained {df.loc["P","motion_gains"]:.0f} through motion-bearing proposals.')
     st.caption("Across all profiles · failed deliveries count as empty predictions. The four profiles used different blocks.")
     cols = ["n","precision","recall","f1","ap50","ap5095","total_mean","client_ms_p50","timely","gains","processed","unresolved","lost","new_false"]
-    st.dataframe(df[cols].rename(columns={"total_mean":"Mean B","client_ms_p50":"Median delivery ms",
+    st.write("F1 balances finding pedestrians against avoiding false alarms. A higher score is better. "
+             "FIFO checks candidates in arrival order. P prioritizes them by estimated benefit per byte. Gains count additional correct matches.")
+    with st.expander("Advanced View · measurements by method"):
+        st.dataframe(df[cols].rename(columns={"total_mean":"Mean B","client_ms_p50":"Median delivery ms",
                  "ap5095":"AP50–95","processed":"Inspected"}).round(4),width="stretch")
-    st.caption("B0 full · B1 preview · B2 confidence · P adaptive · A1 motion · A2 FIFO · A3 no cost selection. AP uses the frozen acceptance threshold.")
+        st.caption("B0 full · B1 preview · B2 confidence · P adaptive · A1 motion · A2 FIFO · A3 no cost selection. AP uses the frozen acceptance threshold.")
     return "runs/figures/","01-bytes"
 
 
@@ -72,7 +75,10 @@ def historical(hashes):
     df["Cache MiB"] = df.pixels/2**20
     df["Median delay s"] = df.delay_ms/1000
     df.index = ["Original queue","Managed frames","Selected regions"]
-    st.dataframe(df[["n","timely","hit","grants","inspected","gains","new_fp","pending","Cache MiB","Median delay s","history","fps"]]
+    st.write(f'Full frames used {f.pixels/2**20:.2f} MiB of pixel storage versus {r.pixels/2**20:.2f} MiB for selected areas. '
+             f'Median time to review rose from {f.delay_ms/1000:.2f} to {r.delay_ms/1000:.2f} seconds.')
+    with st.expander("Advanced View · measurements by storage method"):
+        st.dataframe(df[["n","timely","hit","grants","inspected","gains","new_fp","pending","Cache MiB","Median delay s","history","fps"]]
                  .rename(columns={"history":"Historical B","fps":"Admissions/s","hit":"Cache hits"}).round(2),width="stretch")
     st.caption("Higher inspection counts came with longer delays and lower admission throughput than the original queue. Live results remain frozen.")
     return "runs/phase5/derived/","historical"
